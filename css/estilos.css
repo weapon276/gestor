@@ -306,7 +306,7 @@ textarea{min-height:90px;resize:vertical}
   input,select,textarea{font-size:16px;min-height:48px}
   .budget-breakdown{flex-direction:column}
   .month-selector-container{grid-template-columns:1fr}
-  table{font-size:.78rem;min-width:560px}
+  table{font-size:.85rem;min-width:0}
   th,td{padding:7px 8px}
   .pantry-breakdown{grid-template-columns:repeat(2,1fr)}
   .expense-category-item{flex-direction:column;align-items:flex-start}
@@ -324,6 +324,84 @@ textarea{min-height:90px;resize:vertical}
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
 /* ===== FIN: responsive tablet y celular ===== */
+
+
+/* ============================================================
+   INICIO: v7 — cómo se calcula, destino del apartado,
+   tablas móviles compactas y checklist de despensa
+   ============================================================ */
+
+/* ===== INICIO: «Cómo se calcula» plegable ===== */
+.como-se-calcula{margin-top:12px;background:#f0f4ff;border:1px solid var(--gray-light);border-radius:10px;padding:10px 14px;font-size:.88rem}
+.como-se-calcula summary{cursor:pointer;font-weight:600;color:var(--primary);min-height:28px}
+.como-se-calcula p{margin-top:6px;color:var(--dark)}
+.card-cycle .como-se-calcula{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.card-cycle .como-se-calcula summary{color:#fff}
+.card-cycle .como-se-calcula p{color:#fff}
+/* ===== FIN: «Cómo se calcula» ===== */
+
+/* ===== INICIO: destino del apartado (tarjetas táctiles) ===== */
+.destino-opciones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.destino-opcion{display:flex;align-items:center;gap:10px;border:2px solid var(--gray-light);border-radius:12px;padding:14px 12px;cursor:pointer;font-weight:600;min-height:56px;background:#fff;margin:0}
+.destino-opcion input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--primary)}
+.destino-opcion:has(input:checked){border-color:var(--primary);background:#eef2ff;box-shadow:0 4px 12px rgba(67,97,238,.18)}
+.destino-opcion small{display:block;font-weight:400;color:var(--gray)}
+/* ===== FIN: destino del apartado ===== */
+
+/* ===== INICIO: checklist de despensa ===== */
+.despensa-panel-compra{background:linear-gradient(135deg,#fff8e1,#ffecb3);border-left:4px solid #ff9800;border-radius:10px;padding:16px;margin:14px 0}
+.despensa-filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}
+.despensa-filtros .form-group{margin-bottom:0;flex:1;min-width:min(170px,100%)}
+.despensa-item{border:1px solid var(--gray-light);border-radius:12px;padding:12px;margin:10px 0;background:#fff}
+.despensa-item.estado-falta{border-left:5px solid var(--danger)}
+.despensa-item.estado-poco{border-left:5px solid var(--warning)}
+.despensa-item.estado-tengo{border-left:5px solid var(--excellent)}
+.despensa-item.estado-sin_revisar{border-left:5px solid var(--gray-light)}
+.despensa-item-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.despensa-item-nombre{font-weight:600}
+.despensa-estados{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.despensa-estado-btn{min-height:48px;border:2px solid var(--gray-light);background:#f8f9fa;border-radius:10px;font-family:inherit;font-weight:600;cursor:pointer;font-size:.92rem;color:var(--dark);padding:8px 4px}
+.despensa-estado-btn.activo-tengo{background:#e8f8f0;border-color:var(--excellent)}
+.despensa-estado-btn.activo-poco{background:#fff3cd;border-color:var(--warning)}
+.despensa-estado-btn.activo-falta{background:#fdecec;border-color:var(--danger)}
+.despensa-estado-btn.activo-sin_revisar{background:#e9ecef;border-color:var(--gray)}
+.despensa-campos{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.despensa-campos .form-group{margin-bottom:0}
+.despensa-campos label{font-size:.78rem;margin-bottom:4px}
+.despensa-campos input{padding:9px;min-height:44px}
+.despensa-compra-item{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px dashed var(--gray-light);padding:10px 0}
+.despensa-compra-item label{flex:1;min-width:min(220px,100%);margin:0;display:flex;gap:10px;align-items:center;font-weight:500}
+.despensa-compra-item input[type="checkbox"]{width:24px;height:24px;accent-color:var(--primary)}
+.despensa-compra-item .precio-nuevo{width:140px}
+/* ===== FIN: checklist de despensa ===== */
+
+/* ===== INICIO: tablas móviles compactas (sin scroll horizontal)
+   Qué hace: a ≤768px cada fila de .tabla-compacta se vuelve una
+   tarjeta etiqueta:valor (data-label en cada td), el encabezado
+   se oculta y ningún ancho mínimo fuerza desplazamiento lateral.
+   En tablet/PC la tabla se ve normal. ===== */
+@media (max-width:768px){
+  .table-wrap{overflow-x:visible;box-shadow:none}
+  table.tabla-compacta{min-width:0;width:100%;font-size:.9rem;margin:10px 0}
+  table.tabla-compacta thead{display:none}
+  table.tabla-compacta tbody,table.tabla-compacta tr,table.tabla-compacta td{display:block;width:100%}
+  table.tabla-compacta tr{border:1px solid var(--gray-light);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  table.tabla-compacta td{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px dashed var(--gray-light);padding:8px 2px;text-align:right;word-break:break-word}
+  table.tabla-compacta td:last-child{border-bottom:none}
+  table.tabla-compacta td::before{content:attr(data-label);font-weight:600;color:var(--gray);text-align:left;flex:0 1 42%;font-size:.8rem;text-transform:uppercase;letter-spacing:.4px}
+  table.tabla-compacta td.empty-state{display:block;text-align:center}
+  table.tabla-compacta td.empty-state::before{content:none}
+  table.tabla-compacta td .btn{min-height:44px;min-width:44px}
+  .destino-opciones{grid-template-columns:1fr}
+  .despensa-estados{grid-template-columns:1fr 1fr}
+  .despensa-campos{grid-template-columns:1fr 1fr}
+  .despensa-compra-item .precio-nuevo{width:100%}
+}
+/* ===== FIN: tablas móviles compactas ===== */
+
+/* ============================================================
+   FIN: v7
+   ============================================================ */
 
 /* ===== INICIO: impresión / reporte PDF ===== */
 @media print{

@@ -372,16 +372,27 @@ function gfBolsas(estado, anio){
   estado.presupuesto.forEach(function(b){
     if (b.date && (!fechaInicio || String(b.date) < fechaInicio)) fechaInicio = String(b.date);
   });
-  var asignado = {base:0, personal:0, inversion:0, ppr:0, nuGbm:0};
+  /* asignado v7 suma también el destino del 20%: gbm y
+     fondoEmergencia (de montoGBM/montoFondoEmergencia) y ppr
+     (montoPPR nuevo o ppr histórico). Se normaliza cada
+     distribución para que registros viejos o creados por la UI
+     sin campos nuevos cuenten igual. El nuGbm histórico sin
+     destino NO se atribuye a gbm ni a fondo: queda solo en
+     nuGbm, sin inventar. */
+  var asignado = {base:0, personal:0, inversion:0, ppr:0, nuGbm:0,
+    gbm:0, fondoEmergencia:0};
   var distribucionesEnAlcance = 0;
   estado.presupuesto.forEach(function(b){
     if (anioSel && gfAnioDe(b.date) !== anioSel) return;
     distribucionesEnAlcance++;
-    asignado.base += gfNum(b.essentials);
-    asignado.personal += gfNum(b.personal);
-    asignado.inversion += gfNum(b.investment);
-    asignado.ppr += gfNum(b.ppr);
-    asignado.nuGbm += gfNum(b.nuGbm);
+    var bn = gfNormalizarPresupuesto(b);
+    asignado.base += gfNum(bn.essentials);
+    asignado.personal += gfNum(bn.personal);
+    asignado.inversion += gfNum(bn.investment);
+    asignado.ppr += gfNum(bn.ppr);
+    asignado.nuGbm += gfNum(bn.nuGbm);
+    asignado.gbm += gfNum(bn.montoGBM);
+    asignado.fondoEmergencia += gfNum(bn.montoFondoEmergencia);
   });
   var gastado = {base:0, personal:0, inversion:0};
   var gastosAnteriores = {conteo:0, monto:0, porBolsa:{base:0, personal:0, inversion:0}};
@@ -467,16 +478,19 @@ function gfDesgloseAnual(estado){
       }
     });
     var distribuciones = {conteo:0, total:0, base:0, personal:0,
-      inversion:0, ppr:0, nuGbm:0};
+      inversion:0, ppr:0, nuGbm:0, gbm:0, fondoEmergencia:0};
     estado.presupuesto.forEach(function(b){
       if (gfAnioDe(b.date) !== anio) return;
+      var bn = gfNormalizarPresupuesto(b);
       distribuciones.conteo++;
-      distribuciones.total += gfNum(b.amount);
-      distribuciones.base += gfNum(b.essentials);
-      distribuciones.personal += gfNum(b.personal);
-      distribuciones.inversion += gfNum(b.investment);
-      distribuciones.ppr += gfNum(b.ppr);
-      distribuciones.nuGbm += gfNum(b.nuGbm);
+      distribuciones.total += gfNum(bn.amount);
+      distribuciones.base += gfNum(bn.essentials);
+      distribuciones.personal += gfNum(bn.personal);
+      distribuciones.inversion += gfNum(bn.investment);
+      distribuciones.ppr += gfNum(bn.ppr);
+      distribuciones.nuGbm += gfNum(bn.nuGbm);
+      distribuciones.gbm += gfNum(bn.montoGBM);
+      distribuciones.fondoEmergencia += gfNum(bn.montoFondoEmergencia);
     });
     var bolsas = gfBolsas(estado, anio);
     return {
@@ -500,28 +514,93 @@ function gfDesgloseAnual(estado){
 }
 /* ===== FIN: gfDesgloseAnual ===== */
 
-/* ===== INICIO: gfLiquidez — fondo de emergencia sin GBM/PPR =====
-   Qué hace: separa el efectivo histórico (ingresos − gastos)
-   del dinero que de verdad cuenta para una emergencia.
-   Regla pedida por Alan (19 dic 2026): lo invertido en GBM
-   (ETF/FIBRA/Acción) va a LARGO PLAZO y NO cuenta para el
-   fondo de emergencia; tampoco el PPR apartado en las bolsas.
-   Como comprar inversión no es un gasto en Transacciones, el
-   efectivo histórico incluye implícitamente ese dinero, así
-   que hay que restarlo para no inflar el fondo.
-   - GBM excluido: valor actual de posiciones (mismo criterio
-     que Portafolio; a costo si aún no captura precios).
-   - PPR excluido: lo asignado a PPR en las bolsas.
-   - El apartado Nu/GBM de las bolsas NO se resta aparte: el
-     GBM real ya se resta por posiciones y restarlo otra vez
-     sería doble resta. La parte Nu es renta fija líquida.
-   - Renta fija líquida (Nu/DIDI/CETES): NO se resta; sigue
-     contando como líquida porque ya está dentro del efectivo.
-   - Si Alan captura su saldo real en cuentas líquidas en
-     Ajustes, ese monto manda como fondo contado; si no, se
-     usa el estimado y la UI lo etiqueta «estimado».
-   Meses cubiertos, faltante y avance se calculan SOLO sobre
-   el fondo contado, nunca sobre el efectivo total. */
+/* ===== INICIO: gfSugerirDestinoInversion — alterna GBM / fondo =====
+   Qué hace: esquema pensado por Alan (no fijo): una quincena el
+   20% va a GBM y la siguiente al fondo de emergencia (DIDI/Nu),
+   decidiendo en cada nómina. Mira la última distribución con
+   destino conocido y sugiere el contrario:
+   - última 'gbm' -> sugiere 'fondo_emergencia'
+   - última 'fondo_emergencia' -> sugiere 'gbm'
+   - última 'repartido' o 'ppr' -> sugiere 'fondo_emergencia'
+     (tras repartir/PPR, reforzar el fondo primero)
+   - sin historial con destino (solo históricos '') -> 'gbm'
+   excluirTransactionId: al editar una nómina, excluye su propia
+   distribución (coincide contra transactionId o contra el id
+   de la distribución) para no sugerir contra sí misma.
+   Devuelve {destino, ultimoDestino, ultimaFecha, motivo}. */
+function gfSugerirDestinoInversion(estado, excluirTransactionId){
+  var excluir = (excluirTransactionId === null ||
+    excluirTransactionId === undefined || excluirTransactionId === '')
+    ? null : String(excluirTransactionId);
+  var candidatas = (estado.presupuesto || [])
+    .map(function(b, i){ return {b: gfNormalizarPresupuesto(b), i: i}; })
+    .filter(function(x){
+      if (!x.b.destinoInversion) return false;
+      if (excluir && (String(x.b.transactionId) === excluir ||
+          String(x.b.id) === excluir)) return false;
+      return true;
+    })
+    .sort(function(a, b){
+      var c = String(b.b.date).localeCompare(String(a.b.date));
+      return c !== 0 ? c : b.i - a.i;
+    });
+  if (!candidatas.length){
+    return {destino:'gbm', ultimoDestino:'', ultimaFecha:null,
+      motivo:'Sin historial de destino: se sugiere empezar por GBM; la siguiente quincena tocaría fondo de emergencia.'};
+  }
+  var ultima = candidatas[0].b;
+  var destino = ultima.destinoInversion === 'fondo_emergencia'
+    ? 'gbm' : 'fondo_emergencia';
+  var motivo = ultima.destinoInversion === 'gbm'
+    ? 'La última nómina fue a GBM; esta quincena toca fondo de emergencia (DIDI/Nu).'
+    : ultima.destinoInversion === 'fondo_emergencia'
+      ? 'La última nómina fue al fondo de emergencia; esta quincena toca GBM.'
+      : 'La última nómina fue ' +
+        (ultima.destinoInversion === 'ppr' ? 'a PPR' : 'repartida') +
+        '; se sugiere reforzar el fondo de emergencia (DIDI/Nu).';
+  return {destino: destino, ultimoDestino: ultima.destinoInversion,
+    ultimaFecha: ultima.date, motivo: motivo};
+}
+/* ===== FIN: gfSugerirDestinoInversion ===== */
+
+/* ===== INICIO: gfLiquidez — fondo de emergencia SOLO DIDI+Nu =====
+   Qué hace: regla de Alan (19 dic 2026, v7): el ÚNICO dinero
+   que cuenta como fondo de ahorro/emergencia es el de DIDI y
+   Nu. GBM va a largo plazo y NO cuenta; PPR tampoco (hoy ni
+   tiene); CETES y otra renta fija NO cuentan para este fondo
+   (se informan aparte como rentaFijaNoContada). Ya NO se
+   estima el fondo como ingresos − gastos − GBM − PPR.
+   - fondoDidiNu: valor actual (amount + earnings − isr) de
+     inversiones activas sin stockName cuya plataforma/tipo
+     normalizado sea didi o nu (sin importar mayúsculas).
+   - fondoContado: saldoLiquidoReal manual si Alan lo capturó
+     (la UI lo reetiqueta como ajuste DIDI+Nu); si no,
+     fondoDidiNu.
+   - Meta: referenciaMensual (gasto base mensual histórico o
+     presupuestos base activos) × mesesMeta.
+   - nominaTipica: promedio de las últimas 6 transacciones de
+     ingreso categoría salario; si no hay, promedio de las
+     últimas 6 distribuciones tipo salario; si tampoco, 0.
+   - apartado20Tipico: nominaTipica × % inversión de config.
+   - metaEnQuincenas: metaEmergencia / nominaTipica.
+   - quincenasAlternando: ceil(falta / (apartado20Tipico/2)),
+     quincenas calendario metiendo el 20% una quincena sí y
+     otra no; mesesAlternando = quincenasAlternando / 2.
+   - quincenasCadaQuincena: ceil(falta / apartado20Tipico).
+   Si falta es 0, las quincenas son 0. Si no se puede calcular
+   (nómina típica o apartado en 0 con falta > 0), el campo es
+   null: la UI debe decir «registra tu nómina», no inventar.
+   Campos viejos que consume app.js se conservan:
+   efectivo, deudaTarjeta, efectivoTrasTarjeta, gbmExcluido,
+   gbmCosto, gbmSinPrecio, pprExcluido, largoPlazoExcluido,
+   rentaFijaLiquida (= fondoDidiNu), fondoEstimado
+   (= fondoDidiNu, ya no es estimado de historial),
+   fondoContado, fondoEsManual, saldoLiquidoReal,
+   saldoLiquidoRealFecha, disponibleParaGastar,
+   apartadoInversion (saldo bolsa inversión, distinto del
+   apartado20Tipico), gastoBaseMensual, referenciaMensual,
+   mesesCubiertos, mesesMeta, metaEmergencia,
+   faltaEmergencia, avanceEmergenciaPct. */
 function gfLiquidez(estado){
   var bolsas = gfBolsas(estado);
   var ingresos = estado.transacciones.filter(function(t){ return t.type === 'income'; })
@@ -532,7 +611,29 @@ function gfLiquidez(estado){
   var tarjeta = gfResumenTarjeta(estado);
   var efectivoTrasTarjeta = efectivo - tarjeta.deudaTarjetaTotal;
 
-  /* --- INICIO: dinero de largo plazo excluido del fondo --- */
+  /* --- INICIO: clasificación DIDI/Nu vs renta fija no contada --- */
+  function plataformaFondo(inv){
+    var texto = ((inv.platform || '') + ' ' + (inv.type || ''))
+      .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (/(^|[^a-z])didi([^a-z]|$)/.test(texto)) return 'didi';
+    if (/(^|[^a-z])(nu|nubank)([^a-z]|$)/.test(texto)) return 'nu';
+    return '';
+  }
+  var fondoDidi = 0, fondoNu = 0, rentaFijaNoContada = 0;
+  var conteoDidi = 0, conteoNu = 0, conteoNoContada = 0;
+  estado.inversiones
+    .filter(function(i){ return i.status === 'active' && !i.stockName; })
+    .forEach(function(i){
+      var valor = gfNum(i.amount) + gfNum(i.earnings) - gfNum(i.isr);
+      var plataforma = plataformaFondo(i);
+      if (plataforma === 'didi'){ fondoDidi += valor; conteoDidi++; }
+      else if (plataforma === 'nu'){ fondoNu += valor; conteoNu++; }
+      else { rentaFijaNoContada += valor; conteoNoContada++; }
+    });
+  var fondoDidiNu = fondoDidi + fondoNu;
+  /* --- FIN: clasificación DIDI/Nu vs renta fija no contada --- */
+
+  /* --- INICIO: dinero excluido del fondo (GBM y PPR) --- */
   var portafolio = gfAnalisisPortafolio(estado);
   var gbmExcluido = portafolio.posiciones
     .reduce(function(s,p){ return s + gfNum(p.currentValue); }, 0);
@@ -542,20 +643,17 @@ function gfLiquidez(estado){
     .filter(function(p){ return p.sinPrecioActual; }).length;
   var pprExcluido = Math.max(0, gfNum(bolsas.asignado.ppr));
   var largoPlazoExcluido = gbmExcluido + pprExcluido;
-  /* Renta fija líquida (Nu/DIDI/CETES): se informa, no se resta. */
-  var rentaFijaLiquida = estado.inversiones
-    .filter(function(i){ return i.status === 'active' && !i.stockName; })
-    .reduce(function(s,i){ return s + gfNum(i.amount) + gfNum(i.earnings) - gfNum(i.isr); }, 0);
-  /* --- FIN: dinero de largo plazo excluido del fondo --- */
+  /* --- FIN: dinero excluido del fondo (GBM y PPR) --- */
 
-  /* --- INICIO: fondo contado (estimado o saldo real) --- */
-  var fondoEstimado = Math.max(0, efectivoTrasTarjeta - largoPlazoExcluido);
+  /* --- INICIO: fondo contado (DIDI+Nu o ajuste manual) --- */
   var saldoReal = estado.config ? estado.config.saldoLiquidoReal : null;
   var haySaldoReal = saldoReal !== null && saldoReal !== undefined &&
     saldoReal !== '' && isFinite(Number(saldoReal)) && Number(saldoReal) >= 0;
-  var fondoContado = haySaldoReal ? Math.max(0, Number(saldoReal)) : fondoEstimado;
-  /* --- FIN: fondo contado (estimado o saldo real) --- */
+  var fondoContado = haySaldoReal
+    ? Math.max(0, Number(saldoReal)) : Math.max(0, fondoDidiNu);
+  /* --- FIN: fondo contado (DIDI+Nu o ajuste manual) --- */
 
+  /* --- INICIO: referencia mensual y meta de emergencia --- */
   var mesesConDatos = {};
   estado.transacciones.forEach(function(t){ if (t.date) mesesConDatos[gfMesDe(t.date)] = true; });
   var nMeses = Math.max(1, Object.keys(mesesConDatos).length);
@@ -569,6 +667,49 @@ function gfLiquidez(estado){
   var referenciaMensual = gastoBaseMensual > 0 ? gastoBaseMensual : basePresupuestada;
   var mesesMeta = gfNum(estado.config.mesesEmergencia) || 3;
   var metaEmergencia = referenciaMensual * mesesMeta;
+  var faltaEmergencia = Math.max(0, metaEmergencia - fondoContado);
+  /* --- FIN: referencia mensual y meta de emergencia --- */
+
+  /* --- INICIO: nómina típica y quincenas para la meta --- */
+  function ultimasSeis(lista){
+    return lista
+      .map(function(r, i){ return {r: r, i: i}; })
+      .sort(function(a, b){
+        var c = String(b.r.date).localeCompare(String(a.r.date));
+        return c !== 0 ? c : b.i - a.i;
+      })
+      .slice(0, 6)
+      .map(function(x){ return x.r; });
+  }
+  var nominas = ultimasSeis(estado.transacciones.filter(function(t){
+    return t.type === 'income' &&
+      gfNormalizarCategoriaIngreso(t.category) === 'salario';
+  }));
+  var nominaTipicaFuente = 'transacciones_salario';
+  if (!nominas.length){
+    nominas = ultimasSeis((estado.presupuesto || [])
+      .map(gfNormalizarPresupuesto)
+      .filter(function(b){ return b.type === 'salario'; }));
+    nominaTipicaFuente = nominas.length
+      ? 'distribuciones_salario' : 'sin_datos';
+  }
+  var nominaTipica = nominas.length
+    ? nominas.reduce(function(s,t){ return s + gfNum(t.amount); }, 0) / nominas.length
+    : 0;
+  var distribucion = (estado.config && estado.config.distribucion) || {};
+  var pctInversion = gfNum(distribucion.inversion) || 20;
+  var apartado20Tipico = nominaTipica * pctInversion / 100;
+  var metaEnQuincenas = nominaTipica > 0
+    ? metaEmergencia / nominaTipica
+    : (metaEmergencia === 0 ? 0 : null);
+  var quincenasAlternando = faltaEmergencia <= 0 ? 0
+    : apartado20Tipico > 0
+      ? Math.ceil(faltaEmergencia / (apartado20Tipico / 2)) : null;
+  var quincenasCadaQuincena = faltaEmergencia <= 0 ? 0
+    : apartado20Tipico > 0
+      ? Math.ceil(faltaEmergencia / apartado20Tipico) : null;
+  /* --- FIN: nómina típica y quincenas para la meta --- */
+
   return {
     efectivo: efectivo,
     deudaTarjeta: tarjeta.deudaTarjetaTotal,
@@ -578,9 +719,20 @@ function gfLiquidez(estado){
     gbmSinPrecio: gbmSinPrecio,
     pprExcluido: pprExcluido,
     largoPlazoExcluido: largoPlazoExcluido,
-    rentaFijaLiquida: rentaFijaLiquida,
-    fondoEstimado: fondoEstimado,
+    tienePPR: !!(estado.config &&
+      (estado.config.tienePPR === true || estado.config.tienePPR === 'true')),
+    fondoDidiNu: fondoDidiNu,
+    fondoDidi: fondoDidi,
+    fondoNu: fondoNu,
+    conteoDidi: conteoDidi,
+    conteoNu: conteoNu,
+    rentaFijaNoContada: rentaFijaNoContada,
+    conteoRentaFijaNoContada: conteoNoContada,
+    rentaFijaLiquida: fondoDidiNu,
+    fondoEstimado: fondoDidiNu,
     fondoContado: fondoContado,
+    fondoContadoFuente: haySaldoReal
+      ? 'manual_didi_nu' : 'inversiones_didi_nu',
     fondoEsManual: haySaldoReal,
     saldoLiquidoReal: haySaldoReal ? Number(saldoReal) : null,
     saldoLiquidoRealFecha: haySaldoReal
@@ -592,8 +744,19 @@ function gfLiquidez(estado){
     mesesCubiertos: referenciaMensual > 0 ? fondoContado / referenciaMensual : 0,
     mesesMeta: mesesMeta,
     metaEmergencia: metaEmergencia,
-    faltaEmergencia: Math.max(0, metaEmergencia - fondoContado),
-    avanceEmergenciaPct: metaEmergencia > 0 ? Math.min(100, fondoContado / metaEmergencia * 100) : 0
+    faltaEmergencia: faltaEmergencia,
+    falta: faltaEmergencia,
+    avanceEmergenciaPct: metaEmergencia > 0 ? Math.min(100, fondoContado / metaEmergencia * 100) : 0,
+    nominaTipica: nominaTipica,
+    nominaTipicaConteo: nominas.length,
+    nominaTipicaFuente: nominaTipicaFuente,
+    pctInversion: pctInversion,
+    apartado20Tipico: apartado20Tipico,
+    metaEnQuincenas: metaEnQuincenas,
+    quincenasAlternando: quincenasAlternando,
+    mesesAlternando: quincenasAlternando === null
+      ? null : quincenasAlternando / 2,
+    quincenasCadaQuincena: quincenasCadaQuincena
   };
 }
 /* ===== FIN: gfLiquidez ===== */
@@ -892,6 +1055,16 @@ function gfResumenMeta(estado, meta, hoy){
   var atraso = Math.max(0, esperado - ahorrado);
   return {
     ahorrado:ahorrado, falta:falta, objetivo:objetivo,
+    abonosTotal: abonos.reduce(function(s,a){ return s + gfNum(a.amount); }, 0),
+    abonosConteo: abonos.length,
+    ultimoAbonoFecha: abonos.length
+      ? abonos.slice().sort(function(a,b){
+          return String(b.date).localeCompare(String(a.date));
+        })[0].date : null,
+    /* Monto sugerido a abonar: porNomina (alias explícito para
+       que la UI precargue el abono al registrar la nómina). */
+    montoSugeridoPorNomina: porNomina,
+    montoSugeridoMensual: mensual,
     avancePct: objetivo > 0 ? Math.min(100, ahorrado / objetivo * 100) : 0,
     fechaMeta:fechaMeta, mesesRestantes:mesesRestantes,
     mensual:mensual, porNomina:porNomina, frecuencia:frecuencia,
@@ -904,6 +1077,217 @@ function gfResumenMeta(estado, meta, hoy){
   };
 }
 /* ===== FIN: gfResumenMeta ===== */
+
+/* ===== INICIO: gfMontoSugeridoPorNominaMeta — atajo del resumen =====
+   Qué hace: monto sugerido a abonar a la meta en cada nómina
+   (mismo cálculo de gfResumenMeta, según frecuenciaNomina). */
+function gfMontoSugeridoPorNominaMeta(estado, meta, hoy){
+  return gfResumenMeta(estado, meta, hoy).porNomina;
+}
+/* ===== FIN: gfMontoSugeridoPorNominaMeta ===== */
+
+/* ===== INICIO: gfAnalisisDespensa — checklist, costo y días de comida =====
+   Qué hace: analiza estado.despensa (ya migrada/sembrada; esta
+   función NO siembra ni muta el estado).
+   - conteos/conteosPorEstado: {total, sin_revisar, tengo,
+     poco, falta}.
+   - listaCompra: artículos en 'falta' o 'poco', cada uno con
+     precioUsado (ultimoPrecio si existe, si no
+     precioReferencia) y costoEstimado ('falta' = precio
+     completo; 'poco' = 50% del precio, porque aún queda algo).
+   - costoLista = suma de costoEstimado (costoFalta/costoPoco
+     por separado). presupuestoAjustado = costoLista: lo que
+     de verdad hay que gastar esta vez, no los $2,000 parejos.
+   - presupuestoReferencia: config.presupuestoDespensa
+     (editable, defecto $2,000). diferenciaVsReferencia =
+     referencia − ajustado (positivo sobra, negativo falta);
+     sobraVsReferencia/faltaVsReferencia en positivo.
+   - totalReferenciaPlantilla: suma de precioReferencia de
+     todos los artículos (referencia, no presupuesto).
+   - diasComidaEstimados: promedio ponderado por
+     precioReferencia de los días restantes de proteína,
+     fresco, lácteos y despensa seca YA revisados (sin_revisar
+     se excluye y se cuenta en conteoSinRevisarComida).
+     Días restantes por artículo: 'tengo' = duracionDias (o
+     duracionDias × quedaPct/100 si capturó quedaPct), 'poco'
+     = duracionDias × 0.35 (o × quedaPct/100), 'falta' = 0.
+     Es un índice promedio, no una garantía: diasPorCategoria
+     y diasLimitante (menor promedio entre proteína/fresco/
+     lácteos) muestran qué se acaba primero. Sin artículos de
+     comida revisados es null. Si config.diasComidaManual está
+     capturado, ese manda (diasComidaEsManual=true) y el
+     calculado queda en diasComidaCalculados.
+   - porCategoria: desglose por categoría con conteos,
+     costoLista y diasPromedio (null sin revisados). */
+function gfAnalisisDespensa(estado){
+  var items = (estado.despensa || []).map(gfNormalizarDespensaItem);
+  var conteos = {total: items.length, sin_revisar:0, tengo:0, poco:0, falta:0};
+  var porCategoria = {};
+  GF_CATEGORIAS_DESPENSA.forEach(function(cat){
+    porCategoria[cat] = {categoria:cat, total:0, sin_revisar:0, tengo:0,
+      poco:0, falta:0, costoLista:0, diasPromedio:null,
+      _diasPonderados:0, _pesoDias:0};
+  });
+  var categoriasComida = ['proteina','fresco','lacteos','despensa_seca'];
+  function diasRestantes(item){
+    if (item.estado === 'falta') return 0;
+    if (item.quedaPct !== null) return item.duracionDias * item.quedaPct / 100;
+    if (item.estado === 'poco') return item.duracionDias * 0.35;
+    return item.duracionDias;
+  }
+  var listaCompra = [], costoFalta = 0, costoPoco = 0;
+  var diasPonderados = 0, pesoDias = 0;
+  var conteoRevisadosComida = 0, conteoSinRevisarComida = 0;
+  items.forEach(function(item){
+    conteos[item.estado]++;
+    var pc = porCategoria[item.categoria];
+    pc.total++; pc[item.estado]++;
+    if (item.estado === 'falta' || item.estado === 'poco'){
+      var precioUsado = (item.ultimoPrecio !== null && item.ultimoPrecio > 0)
+        ? item.ultimoPrecio : item.precioReferencia;
+      var costoEstimado = item.estado === 'falta'
+        ? precioUsado : precioUsado * 0.5;
+      listaCompra.push(Object.assign({}, item, {
+        precioUsado: precioUsado, costoEstimado: costoEstimado}));
+      pc.costoLista += costoEstimado;
+      if (item.estado === 'falta') costoFalta += costoEstimado;
+      else costoPoco += costoEstimado;
+    }
+    if (categoriasComida.indexOf(item.categoria) >= 0){
+      if (item.estado === 'sin_revisar'){
+        conteoSinRevisarComida++;
+      } else {
+        conteoRevisadosComida++;
+        var peso = item.precioReferencia > 0 ? item.precioReferencia : 1;
+        diasPonderados += diasRestantes(item) * peso;
+        pesoDias += peso;
+        pc._diasPonderados += diasRestantes(item) * peso;
+        pc._pesoDias += peso;
+      }
+    }
+  });
+  GF_CATEGORIAS_DESPENSA.forEach(function(cat){
+    var pc = porCategoria[cat];
+    pc.diasPromedio = pc._pesoDias > 0
+      ? pc._diasPonderados / pc._pesoDias : null;
+    delete pc._diasPonderados; delete pc._pesoDias;
+  });
+  var costoLista = costoFalta + costoPoco;
+  var refRaw = estado.config ? estado.config.presupuestoDespensa : null;
+  var presupuestoReferencia = (refRaw !== null && refRaw !== undefined &&
+      refRaw !== '' && isFinite(Number(refRaw)) && Number(refRaw) >= 0)
+    ? Number(refRaw) : 2000;
+  var diasComidaCalculados = pesoDias > 0
+    ? diasPonderados / pesoDias : null;
+  var manualRaw = estado.config ? estado.config.diasComidaManual : null;
+  var diasComidaEsManual = manualRaw !== null && manualRaw !== undefined &&
+    manualRaw !== '' && isFinite(Number(manualRaw)) && Number(manualRaw) > 0;
+  var diasLimitante = null;
+  ['proteina','fresco','lacteos'].forEach(function(cat){
+    var d = porCategoria[cat].diasPromedio;
+    if (d !== null && (diasLimitante === null || d < diasLimitante)){
+      diasLimitante = d;
+    }
+  });
+  return {
+    conteos: conteos,
+    conteosPorEstado: conteos,
+    listaCompra: listaCompra,
+    costoLista: costoLista,
+    costoFalta: costoFalta,
+    costoPoco: costoPoco,
+    presupuestoReferencia: presupuestoReferencia,
+    presupuestoAjustado: costoLista,
+    diferenciaVsReferencia: presupuestoReferencia - costoLista,
+    sobraVsReferencia: Math.max(0, presupuestoReferencia - costoLista),
+    faltaVsReferencia: Math.max(0, costoLista - presupuestoReferencia),
+    totalReferenciaPlantilla: items.reduce(function(s,i){
+      return s + i.precioReferencia; }, 0),
+    diasComidaEstimados: diasComidaEsManual
+      ? Number(manualRaw) : diasComidaCalculados,
+    diasComidaCalculados: diasComidaCalculados,
+    diasComidaEsManual: diasComidaEsManual,
+    diasPorCategoria: {
+      proteina: porCategoria.proteina.diasPromedio,
+      fresco: porCategoria.fresco.diasPromedio,
+      lacteos: porCategoria.lacteos.diasPromedio,
+      despensa_seca: porCategoria.despensa_seca.diasPromedio
+    },
+    diasLimitante: diasLimitante,
+    conteoRevisadosComida: conteoRevisadosComida,
+    conteoSinRevisarComida: conteoSinRevisarComida,
+    notaDiasComida: diasComidaEsManual
+      ? 'Días de comida capturados manualmente.'
+      : diasComidaCalculados === null
+        ? 'Revisa proteína, frescos, lácteos y despensa seca para estimar los días de comida.'
+        : 'Promedio ponderado por precio de referencia de los días restantes de proteína, frescos, lácteos y despensa seca revisados; lo sin revisar no cuenta.',
+    porCategoria: porCategoria
+  };
+}
+/* ===== FIN: gfAnalisisDespensa ===== */
+
+/* ===== INICIO: gfRegistrarCompraDespensa — marca comprados =====
+   Qué hace: actualiza EN EL ESTADO recibido (sin DOM ni
+   DB.guardar: la UI persiste) los artículos comprados:
+   estado='tengo', quedaPct=100, ultimaCompraFecha=fecha. Si
+   preciosPorId trae precio nuevo > 0 para un id, actualiza
+   ultimoPrecio y precioReferencia y lo agrega a
+   historialPrecios (acotado a 24, sin duplicar misma
+   fecha+precio). NO crea la transacción de gasto: devuelve
+   gastoSugerido para que la UI la cree con su modal/flujo.
+   totalReal: si viene válido (>= 0) manda; si no, se suma el
+   precio nuevo o de referencia de los artículos encontrados.
+   Devuelve {actualizados, noEncontrados, fecha, totalReal,
+   totalRealEsManual, articulos, gastoSugerido}. */
+function gfRegistrarCompraDespensa(estado, ids, preciosPorId, totalReal, fecha){
+  fecha = gfFecha(fecha) || gfHoy();
+  preciosPorId = preciosPorId || {};
+  estado.despensa = (estado.despensa || []).map(gfNormalizarDespensaItem);
+  var porId = {};
+  estado.despensa.forEach(function(item){ porId[String(item.id)] = item; });
+  var actualizados = [], noEncontrados = [], articulos = [];
+  var sumaPrecios = 0;
+  (ids || []).forEach(function(id){
+    var item = porId[String(id)];
+    if (!item){ noEncontrados.push(String(id)); return; }
+    item.estado = 'tengo';
+    item.quedaPct = 100;
+    item.ultimaCompraFecha = fecha;
+    var precioNuevo = gfNum(preciosPorId[String(id)]);
+    if (precioNuevo > 0){
+      item.ultimoPrecio = precioNuevo;
+      item.precioReferencia = precioNuevo;
+      var ultimo = item.historialPrecios[item.historialPrecios.length - 1];
+      if (!ultimo || ultimo.fecha !== fecha || ultimo.precio !== precioNuevo){
+        item.historialPrecios.push({fecha: fecha, precio: precioNuevo});
+        item.historialPrecios = item.historialPrecios.slice(-24);
+      }
+      sumaPrecios += precioNuevo;
+    } else {
+      sumaPrecios += (item.ultimoPrecio !== null && item.ultimoPrecio > 0)
+        ? item.ultimoPrecio : item.precioReferencia;
+    }
+    actualizados.push(String(id));
+    articulos.push(Object.assign({}, item));
+  });
+  var totalRealEsManual = totalReal !== null && totalReal !== undefined &&
+    totalReal !== '' && isFinite(Number(totalReal)) && Number(totalReal) >= 0;
+  var total = totalRealEsManual ? Number(totalReal) : sumaPrecios;
+  return {
+    actualizados: actualizados,
+    noEncontrados: noEncontrados,
+    fecha: fecha,
+    totalReal: total,
+    totalRealEsManual: totalRealEsManual,
+    articulos: articulos,
+    gastoSugerido: {
+      date: fecha, type: 'expense', category: 'despensa',
+      description: 'Compra de despensa (' + actualizados.length + ' artículos)',
+      amount: total, paymentMethod: '', bolsa: 'base'
+    }
+  };
+}
+/* ===== FIN: gfRegistrarCompraDespensa ===== */
 
 /* ===== INICIO: gfTablaAmortizacion — pagos reales + proyección =====
    Qué hace: muestra los pagos registrados (amortizacion) y, si
@@ -1078,17 +1462,31 @@ function gfConsejos(estado, hoy){
 
   var liquidez = gfLiquidez(estado);
   if (liquidez.referenciaMensual > 0){
+    var sugerencia = gfSugerirDestinoInversion(estado);
     consejos.push({tipo: liquidez.mesesCubiertos >= liquidez.mesesMeta ? 'good' : 'info',
-      titulo:'Liquidez y fondo de emergencia',
-      texto:'Tu fondo de emergencia ' +
-        (liquidez.fondoEsManual ? 'capturado' : 'estimado') + ' (' +
-        fmt(liquidez.fondoContado) + ') cubre ~' + liquidez.mesesCubiertos.toFixed(1) +
+      titulo:'Liquidez y fondo de emergencia (solo DIDI+Nu)',
+      texto:'Tu fondo de emergencia es solo tu dinero en DIDI y Nu' +
+        (liquidez.fondoEsManual ? ' (ajuste manual capturado)' : '') + ': ' +
+        fmt(liquidez.fondoContado) + ' (DIDI ' + fmt(liquidez.fondoDidi) +
+        ' + Nu ' + fmt(liquidez.fondoNu) + '), que cubre ~' +
+        liquidez.mesesCubiertos.toFixed(1) +
         ' meses de gastos base. Meta: ' + liquidez.mesesMeta + ' meses (' +
-        fmt(liquidez.metaEmergencia) + '); te faltan ' + fmt(liquidez.faltaEmergencia) + '.' +
-        (liquidez.largoPlazoExcluido > 0
-          ? ' No se cuenta tu GBM ni tu PPR (' + fmt(liquidez.largoPlazoExcluido) +
-            ' excluidos): ese dinero va a largo plazo, no a emergencias.'
-          : '')});
+        fmt(liquidez.metaEmergencia) + '); te faltan ' +
+        fmt(liquidez.faltaEmergencia) + '.' +
+        (liquidez.faltaEmergencia > 0 && liquidez.quincenasAlternando !== null
+          ? ' Alternando el 20% (una quincena a GBM y otra al fondo) lo completas en ~' +
+            liquidez.quincenasAlternando + ' quincenas (~' +
+            liquidez.mesesAlternando + ' meses); metiendo el 20% cada quincena, en ~' +
+            liquidez.quincenasCadaQuincena + ' quincenas.'
+          : '') +
+        ' Sugerencia para tu próxima nómina: ' +
+        (sugerencia.destino === 'gbm' ? 'GBM' : 'fondo de emergencia (DIDI/Nu)') +
+        '. No cuenta tu GBM' +
+        (liquidez.tienePPR ? ' ni tu PPR' : '') +
+        (liquidez.rentaFijaNoContada > 0
+          ? ' ni tu otra renta fija (' + fmt(liquidez.rentaFijaNoContada) + ')'
+          : '') +
+        ': para emergencias solo manda DIDI+Nu.'});
   }
 
   var bolsas = gfBolsas(estado);

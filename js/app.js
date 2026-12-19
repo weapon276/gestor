@@ -27,7 +27,10 @@ var UI = {
   importPendiente: null,
   importPresentes: [],
   metaCalculada: null,
-  deferredInstall: null
+  deferredInstall: null,
+  despensaBusqueda: '',
+  despensaFiltroEstado: 'todos',
+  despensaFiltroCategoria: 'todas'
 };
 var ETIQUETAS_COLECCION = {
   inversiones:'Inversiones', transacciones:'Transacciones', ventas:'Ventas',
@@ -35,7 +38,8 @@ var ETIQUETAS_COLECCION = {
   amortizacion:'Amortización', metasAhorro:'Metas de ahorro',
   presupuesto:'Distribuciones 50/30/20', presupuestoDetallado:'Presupuesto detallado',
   plantillasRecurrentes:'Plantillas recurrentes', abonosMeta:'Abonos a metas',
-  ajustesBolsa:'Ajustes de bolsa', historialPortafolio:'Historial del portafolio'
+  ajustesBolsa:'Ajustes de bolsa', historialPortafolio:'Historial del portafolio',
+  despensa:'Mi despensa'
 };
 /* ===== FIN: estado de la interfaz ===== */
 
@@ -88,6 +92,39 @@ function etiquetaFrecuencia(f){
   return {mensual:'Mensual', trimestral:'Trimestral', semestral:'Semestral',
     anual:'Anual', no_paga:'No paga', bimestral:'Bimestral'}[f] || f || '—';
 }
+/* ===== INICIO: ayudantes v7 — PPR opcional y destino del 20% =====
+   Qué hace: tienePPR() manda en toda la UI (apagado por defecto:
+   Alan hoy no tiene PPR). pprHistorico() suma lo asignado a PPR
+   en distribuciones pasadas para avisar sin borrar nada.
+   etiquetaDestino() nombra el destino del apartado. celda()
+   crea un td con data-label para las tablas móviles compactas. */
+function tienePPR(){
+  var cfg = DB.estado.config || {};
+  return cfg.tienePPR === true || cfg.tienePPR === 'true';
+}
+function pprHistorico(){
+  return gfNum(gfBolsas(DB.estado).asignado.ppr);
+}
+function notaPprHistoricoHTML(){
+  var monto = pprHistorico();
+  if (tienePPR() || monto <= 0.005) return '';
+  return '<p class="small muted">ℹ️ Tienes <span class="money">' + fmtMXN(monto) +
+    '</span> asignado a PPR en registros anteriores; no se borró. ' +
+    'Activa «Tengo PPR» en Ajustes si aplica.</p>';
+}
+function etiquetaDestino(destino){
+  return {gbm:'📈 GBM largo plazo', fondo_emergencia:'🛡️ Fondo emergencia DIDI/Nu',
+    ppr:'🏦 PPR', repartido:'🔀 Repartido'}[destino] || '— Sin destino registrado';
+}
+function destinoCorto(destino){
+  return {gbm:'GBM', fondo_emergencia:'fondo de emergencia (DIDI/Nu)',
+    ppr:'PPR', repartido:'repartido'}[destino] || 'sin destino';
+}
+function celda(etiqueta, contenido, clase){
+  return '<td data-label="' + esc(etiqueta) + '"' +
+    (clase ? ' class="' + clase + '"' : '') + '>' + contenido + '</td>';
+}
+/* ===== FIN: ayudantes v7 ===== */
 function badgeClase(clase){
   var c = {ETF:'badge-etf', FIBRA:'badge-fibra', 'Acción':'badge-accion', Fija:'badge-fija'}[clase] || 'badge-investment';
   var texto = clase === 'Fija' ? 'Renta fija' : (clase || '—');
@@ -211,6 +248,7 @@ function refrescarTodo(){
   renderInversiones();
   renderPortafolio();
   renderPresupuesto();
+  renderDespensa();
   renderMetas();
   renderReportes();
   renderAjustes();
@@ -415,57 +453,85 @@ function renderBolsasYLiquidez(){
       '<div class="summary-box blue"><strong>💵 Disponible para gastar (base + personales): ' +
       '<span class="money">' + fmtMXN(b.disponibleParaGastar) + '</span></strong><br>' +
       '<span class="small">Apartado para inversión: <span class="money">' + fmtMXN(b.apartadoInversion) +
-      '</span> (PPR asignado ' + fmtMXN(b.asignado.ppr) + ' · Nu/GBM ' + fmtMXN(b.asignado.nuGbm) + ')</span></div>';
+      '</span> · asignado a GBM ' + fmtMXN(b.asignado.gbm) +
+      ' · al fondo DIDI/Nu ' + fmtMXN(b.asignado.fondoEmergencia) +
+      (tienePPR() ? ' · a PPR ' + fmtMXN(b.asignado.ppr) : '') + '</span></div>' +
+      notaPprHistoricoHTML();
   }
-  /* --- INICIO: panel Liquidez — desglose honesto del fondo ---
-     Qué hace: muestra paso a paso cómo se llega al fondo de
-     emergencia contado. El GBM (largo plazo) y el PPR apartado
-     se restan y NO cuentan; la renta fija líquida (Nu/DIDI/
-     CETES) sí cuenta y no se resta. Si Alan capturó su saldo
-     real en Ajustes, ese monto manda; si no, es «estimado». */
+  /* --- INICIO: panel Liquidez v7 — fondo SOLO DIDI+Nu ---
+     Qué hace: el fondo de emergencia contado es únicamente el
+     dinero en DIDI + Nu (o el ajuste manual de ese saldo en
+     Ajustes). GBM va a largo plazo y NO cuenta; PPR solo se
+     menciona si Alan lo tiene o si hay PPR histórico; otra
+     renta fija tampoco cuenta. La meta es la referencia
+     mensual por los meses elegidos, y se explica en quincenas
+     de su nómina típica: alternando el 20% (una quincena a GBM
+     y otra al fondo) o metiéndolo cada quincena. */
   var l = gfLiquidez(e);
   function metricaLiquidez(etiqueta, valor, clase){
     return '<div class="portfolio-metric"><span class="portfolio-metric-label">' +
       etiqueta + '</span><span class="portfolio-metric-value money ' +
       (clase || '') + '">' + fmtMXN(valor) + '</span></div>';
   }
+  function metricaTexto(etiqueta, texto){
+    return '<div class="portfolio-metric"><span class="portfolio-metric-label">' +
+      etiqueta + '</span><span class="portfolio-metric-value">' + texto + '</span></div>';
+  }
   var notaGbm = l.gbmSinPrecio > 0
     ? 'a costo con comisiones, sin precios actualizados' : 'a valor actual';
-  var filaFondo = l.fondoEsManual
-    ? metricaLiquidez('Fondo estimado desde tu historial (referencia)', l.fondoEstimado) +
-      metricaLiquidez('Saldo real capturado en cuentas líquidas' +
-        (l.saldoLiquidoRealFecha
-          ? ' (' + esc(gfFechaLarga(l.saldoLiquidoRealFecha)) + ')' : ''),
-        l.fondoContado, claseSigno(l.fondoContado))
-    : metricaLiquidez('Fondo de emergencia contado (estimado)',
-        l.fondoContado, claseSigno(l.fondoContado));
-  $('liquidezPanel').innerHTML =
-    metricaLiquidez('Efectivo histórico (ingresos − gastos)', l.efectivo) +
-    metricaLiquidez('− Deuda de tarjeta por pagar', l.deudaTarjeta, 'negative') +
-    metricaLiquidez('= Efectivo tras liquidar tarjeta', l.efectivoTrasTarjeta,
-      claseSigno(l.efectivoTrasTarjeta)) +
-    metricaLiquidez('− GBM excluido (' + notaGbm + ')', l.gbmExcluido, 'negative') +
-    '<p class="small muted">🚫 Tu GBM no cuenta para emergencia: va a largo plazo.</p>' +
-    metricaLiquidez('− PPR apartado excluido', l.pprExcluido, 'negative') +
-    filaFondo +
-    (l.rentaFijaLiquida > 0
-      ? '<p class="small muted">✅ Tu renta fija líquida (Nu/DIDI/CETES) por ' +
-        '<span class="money">' + fmtMXN(l.rentaFijaLiquida) +
-        '</span> sí cuenta como líquida: ya está dentro del efectivo y no se resta.</p>'
-      : '') +
+  var htmlLiquidez =
+    '<p class="small"><strong>🛡️ Tu fondo de emergencia es solo tu dinero en DIDI + Nu.</strong></p>' +
+    metricaLiquidez('DIDI (' + l.conteoDidi + ' registro(s))', l.fondoDidi) +
+    metricaLiquidez('Nu (' + l.conteoNu + ' registro(s))', l.fondoNu) +
+    metricaLiquidez('Fondo DIDI+Nu registrado', l.fondoDidiNu) +
     (l.fondoEsManual
-      ? '<p class="small muted">Estás usando tu saldo real capturado en Ajustes. ' +
-        'Borra ese campo y guarda para volver al estimado.</p>'
-      : '<p class="small muted">Es un estimado desde tu historial. En Ajustes puedes ' +
-        'capturar tu saldo real en cuentas líquidas y ese monto mandará.</p>') +
+      ? metricaLiquidez('Ajuste saldo DIDI+Nu capturado en Ajustes' +
+          (l.saldoLiquidoRealFecha
+            ? ' (' + esc(gfFechaLarga(l.saldoLiquidoRealFecha)) + ')' : ''),
+          l.fondoContado, claseSigno(l.fondoContado)) +
+        '<p class="small muted">Estás usando tu ajuste manual de DIDI+Nu. Borra ese campo en Ajustes y guarda para volver a contar tus inversiones DIDI/Nu registradas.</p>'
+      : metricaLiquidez('= Fondo de emergencia contado (solo DIDI+Nu)',
+          l.fondoContado, claseSigno(l.fondoContado))) +
+    metricaLiquidez('🚫 GBM excluido, va a largo plazo (' + notaGbm + ')',
+      l.gbmExcluido, 'negative') +
+    (tienePPR()
+      ? metricaLiquidez('🚫 PPR excluido, va a largo plazo', l.pprExcluido, 'negative')
+      : notaPprHistoricoHTML()) +
+    (l.rentaFijaNoContada > 0.005
+      ? metricaLiquidez('Otra renta fija no contada (no es DIDI/Nu)',
+          l.rentaFijaNoContada, 'negative')
+      : '') +
+    metricaLiquidez('Deuda de tarjeta por pagar', l.deudaTarjeta, 'negative') +
     metricaLiquidez('Gasto base mensual de referencia', l.referenciaMensual) +
-    '<div class="portfolio-metric"><span class="portfolio-metric-label">Meses de gastos base cubiertos (solo fondo contado)</span><span class="portfolio-metric-value">' + l.mesesCubiertos.toFixed(1) + ' meses</span></div>' +
-    metricaLiquidez('Meta de emergencia (' + l.mesesMeta + ' meses)', l.metaEmergencia) +
-    '<div class="progress"><div class="progress-bar" style="width:' + l.avanceEmergenciaPct + '%;"></div></div>' +
-    '<p class="small muted">' + (l.metaEmergencia > 0
-      ? (l.faltaEmergencia > 0 ? 'Te faltan <span class="money">' + fmtMXN(l.faltaEmergencia) + '</span> para tu fondo de emergencia.'
-        : '✅ Fondo de emergencia cubierto.')
-      : 'Registra gastos base o activa presupuestos para calcular tu fondo de emergencia.') + '</p>';
+    metricaTexto('Meses de gastos base cubiertos (solo DIDI+Nu)',
+      l.mesesCubiertos.toFixed(1) + ' meses') +
+    metricaLiquidez('Meta de emergencia (' + l.mesesMeta + ' meses × ' +
+      fmtMXN(l.referenciaMensual) + ')', l.metaEmergencia) +
+    '<div class="progress"><div class="progress-bar" style="width:' +
+    l.avanceEmergenciaPct + '%;"></div></div>';
+  if (l.metaEmergencia <= 0){
+    htmlLiquidez += '<p class="small muted">Registra gastos base o activa presupuestos para calcular tu meta de emergencia.</p>';
+  } else if (l.faltaEmergencia <= 0.005){
+    htmlLiquidez += '<p class="small">✅ Fondo de emergencia cubierto con tu DIDI+Nu.</p>';
+  } else {
+    htmlLiquidez += '<p class="small">Te faltan <strong class="money">' +
+      fmtMXN(l.faltaEmergencia) + '</strong> para tu meta.</p>';
+    if (l.nominaTipica > 0 && l.quincenasAlternando !== null){
+      htmlLiquidez +=
+        metricaLiquidez('Tu nómina típica (promedio de las últimas ' +
+          l.nominaTipicaConteo + ')', l.nominaTipica) +
+        metricaLiquidez('Apartado del ' + l.pctInversion + '% por quincena',
+          l.apartado20Tipico) +
+        '<p class="small">Alternando el apartado (una quincena a GBM y otra al fondo DIDI/Nu) llegas en <strong>' +
+        l.quincenasAlternando + ' quincenas</strong> (~' +
+        (Math.round(l.mesesAlternando * 10) / 10) + ' meses). ' +
+        'Metiendo el apartado al fondo cada quincena llegas en <strong>' +
+        l.quincenasCadaQuincena + ' quincenas</strong>.</p>';
+    } else {
+      htmlLiquidez += '<p class="small muted">Registra tu nómina para ver en cuántas quincenas completas el fondo alternando el apartado.</p>';
+    }
+  }
+  $('liquidezPanel').innerHTML = htmlLiquidez;
   /* --- FIN: panel Liquidez --- */
 }
 /* ===== FIN: renderBolsasYLiquidez ===== */
@@ -477,32 +543,45 @@ function renderBolsasYLiquidez(){
    disponible del año. La fila del año elegido se resalta. */
 function renderDesgloseAnual(){
   var filas = gfDesgloseAnual(DB.estado);
-  function celda(v, clase){
-    return '<td class="money ' + (clase || '') + '">' + fmtMXN(v) + '</td>';
+  var conPPR = tienePPR();
+  function celdaDinero(etiqueta, v, clase){
+    return celda(etiqueta, fmtMXN(v), 'money ' + (clase || ''));
   }
   $('desgloseAnualPanel').innerHTML =
-    '<div class="table-wrap"><table><thead><tr>' +
+    '<div class="table-wrap"><table class="tabla-compacta"><thead><tr>' +
     '<th>Año</th><th>Ingresos</th><th>💼 Nómina</th><th>⏰ Tiempo extra</th>' +
     '<th>🌞 Prima dominical</th><th>🛠️ Independientes</th><th>Otros ingresos</th>' +
     '<th>Gastos</th><th>🏠 Base</th><th>🎯 Personales</th><th>Balance</th>' +
-    '<th>Distribuido a bolsas</th><th>📈 Apartado inversión</th><th>Disponible del año</th>' +
+    '<th>Distribuido a bolsas</th><th>📈 Apartado inversión</th>' +
+    '<th>📈 A GBM</th><th>🛡️ Al fondo DIDI/Nu</th>' +
+    (conPPR ? '<th>🏦 A PPR</th>' : '') +
+    '<th>Disponible del año</th>' +
     '</tr></thead><tbody>' +
     filas.map(function(d){
       var activa = UI.anioSeleccionado === d.anio;
       return '<tr' + (activa ? ' style="background:rgba(67,97,238,.10);font-weight:600;"' : '') + '>' +
-        '<td><strong>' + esc(d.anio) + '</strong>' + (activa ? ' 👈' : '') + '</td>' +
-        celda(d.ingresosTotal, 'positive') +
-        celda(d.ingresosPorTipo.salario) + celda(d.ingresosPorTipo.tiempo_extra) +
-        celda(d.ingresosPorTipo.prima_dominical) + celda(d.ingresosPorTipo.trabajo_independiente) +
-        celda(d.otrosIngresos) +
-        celda(d.gastosTotal, 'negative') + celda(d.gastosBase) + celda(d.gastosPersonal) +
-        celda(d.balance, claseSigno(d.balance)) +
-        celda(d.distribuciones.total) + celda(d.distribuciones.inversion) +
-        celda(d.bolsasDisponible, claseSigno(d.bolsasDisponible)) + '</tr>';
+        celda('Año', '<strong>' + esc(d.anio) + '</strong>' + (activa ? ' 👈' : '')) +
+        celdaDinero('Ingresos', d.ingresosTotal, 'positive') +
+        celdaDinero('💼 Nómina', d.ingresosPorTipo.salario) +
+        celdaDinero('⏰ Tiempo extra', d.ingresosPorTipo.tiempo_extra) +
+        celdaDinero('🌞 Prima dominical', d.ingresosPorTipo.prima_dominical) +
+        celdaDinero('🛠️ Independientes', d.ingresosPorTipo.trabajo_independiente) +
+        celdaDinero('Otros ingresos', d.otrosIngresos) +
+        celdaDinero('Gastos', d.gastosTotal, 'negative') +
+        celdaDinero('🏠 Base', d.gastosBase) +
+        celdaDinero('🎯 Personales', d.gastosPersonal) +
+        celdaDinero('Balance', d.balance, claseSigno(d.balance)) +
+        celdaDinero('Distribuido a bolsas', d.distribuciones.total) +
+        celdaDinero('📈 Apartado inversión', d.distribuciones.inversion) +
+        celdaDinero('📈 A GBM', d.distribuciones.gbm) +
+        celdaDinero('🛡️ Al fondo DIDI/Nu', d.distribuciones.fondoEmergencia) +
+        (conPPR ? celdaDinero('🏦 A PPR', d.distribuciones.ppr) : '') +
+        celdaDinero('Disponible del año', d.bolsasDisponible, claseSigno(d.bolsasDisponible)) + '</tr>';
     }).join('') +
     '</tbody></table></div>' +
     '<p class="small muted">«Otros ingresos» suma inversiones, dividendos, ventas y otros. ' +
-    'El disponible del año sale de las bolsas de ese año; tu disponible real de hoy es el acumulado.</p>';
+    'Cada año suma solo lo suyo; el disponible del año sale de las bolsas de ese año y tu disponible real de hoy es el acumulado.</p>' +
+    notaPprHistoricoHTML();
 }
 /* ===== FIN: renderDesgloseAnual ===== */
 
@@ -628,16 +707,16 @@ function renderRecurrentesPanel(){
     return;
   }
   var mes = gfMesActual();
-  $('recurrentsPanel').innerHTML = '<div class="table-wrap"><table><thead><tr>' +
+  $('recurrentsPanel').innerHTML = '<div class="table-wrap"><table class="tabla-compacta"><thead><tr>' +
     '<th>Nombre</th><th>Categoría</th><th>Monto</th><th>Día</th><th>Frecuencia</th><th>Este mes</th><th>Acciones</th></tr></thead><tbody>' +
     lista.map(function(p){
       var aplicada = recurrenteAplicadaEsteMes(p, mes);
-      return '<tr><td>' + esc(p.name) + (p.active ? '' : ' <span class="badge badge-inactive">Inactiva</span>') + '</td>' +
-        '<td>' + esc(etiquetaCategoria(p.category, 'expense')) + '</td>' +
-        '<td class="money">' + fmtMXN(p.amount) + '</td><td>' + esc(p.day) + '</td>' +
-        '<td>' + esc(etiquetaFrecuencia(p.frequency)) + '</td>' +
-        '<td>' + (aplicada ? '<span class="badge badge-active">✅ Pagado</span>' : '<span class="badge badge-sold">Pendiente</span>') + '</td>' +
-        '<td>' +
+      return '<tr>' + celda('Nombre', esc(p.name) + (p.active ? '' : ' <span class="badge badge-inactive">Inactiva</span>')) +
+        celda('Categoría', esc(etiquetaCategoria(p.category, 'expense'))) +
+        celda('Monto', fmtMXN(p.amount), 'money') + celda('Día', esc(p.day)) +
+        celda('Frecuencia', esc(etiquetaFrecuencia(p.frequency))) +
+        celda('Este mes', aplicada ? '<span class="badge badge-active">✅ Pagado</span>' : '<span class="badge badge-sold">Pendiente</span>') +
+        '<td data-label="Acciones">' +
         (aplicada || !p.active ? '' : '<button class="btn btn-success btn-sm" data-accion="aplicar-recurrente" data-id="' + esc(p.id) + '" type="button">Aplicar</button>') +
         '<button class="btn btn-primary btn-sm" data-accion="editar-recurrente" data-id="' + esc(p.id) + '" type="button">✏️</button>' +
         '<button class="btn btn-danger btn-sm" data-accion="borrar-recurrente" data-id="' + esc(p.id) + '" type="button">🗑️</button></td></tr>';
@@ -668,17 +747,17 @@ function renderTransacciones(){
   $('transactionsTableBody').innerHTML = pag.items.length ? pag.items.map(function(t){
     var ciclo = t.paymentMethod === 'tarjeta_credito'
       ? '<div class="small muted">Corte ' + esc(t.cardCycle || gfCorteDeFecha(t.date, DB.estado.config.corteDia)) + '</div>' : '';
-    return '<tr><td>' + esc(t.date) + '</td>' +
-      '<td><span class="badge ' + (t.type === 'income' ? 'badge-income' : 'badge-expense') + '">' +
-      (t.type === 'income' ? 'Ingreso' : 'Gasto') + '</span></td>' +
-      '<td>' + esc(etiquetaCategoria(t.category, t.type)) +
-      (t.subcategory ? '<div class="small muted">' + esc(t.subcategory) + '</div>' : '') + '</td>' +
-      '<td>' + esc(t.description || '—') + '</td>' +
-      '<td>' + esc(etiquetaMetodo(t.paymentMethod)) + ciclo +
-      (t.type === 'expense' ? '<div class="small muted">' + esc(etiquetaBolsa(t.bolsa || gfBolsaDeCategoria(t.category))) + '</div>' : '') + '</td>' +
-      '<td class="money ' + (t.type === 'income' ? 'positive' : 'negative') + '">' +
-      (t.type === 'income' ? '+' : '−') + fmtMXN(t.amount) + '</td>' +
-      '<td><button class="btn btn-primary btn-sm" data-accion="editar-transaccion" data-id="' + esc(t.id) + '" type="button">✏️</button>' +
+    return '<tr>' + celda('Fecha', esc(t.date)) +
+      celda('Tipo', '<span class="badge ' + (t.type === 'income' ? 'badge-income' : 'badge-expense') + '">' +
+      (t.type === 'income' ? 'Ingreso' : 'Gasto') + '</span>') +
+      celda('Categoría', esc(etiquetaCategoria(t.category, t.type)) +
+      (t.subcategory ? '<div class="small muted">' + esc(t.subcategory) + '</div>' : '')) +
+      celda('Descripción', esc(t.description || '—')) +
+      celda('Método / Bolsa', esc(etiquetaMetodo(t.paymentMethod)) + ciclo +
+      (t.type === 'expense' ? '<div class="small muted">' + esc(etiquetaBolsa(t.bolsa || gfBolsaDeCategoria(t.category))) + '</div>' : '')) +
+      celda('Monto', (t.type === 'income' ? '+' : '−') + fmtMXN(t.amount),
+        'money ' + (t.type === 'income' ? 'positive' : 'negative')) +
+      '<td data-label="Acciones"><button class="btn btn-primary btn-sm" data-accion="editar-transaccion" data-id="' + esc(t.id) + '" type="button">✏️</button>' +
       '<button class="btn btn-outline-dark btn-sm" data-accion="recurrente-desde-gasto" data-id="' + esc(t.id) + '" type="button" title="Crear plantilla recurrente">🔁</button>' +
       '<button class="btn btn-danger btn-sm" data-accion="borrar-transaccion" data-id="' + esc(t.id) + '" type="button">🗑️</button></td></tr>';
   }).join('') : '<tr><td colspan="7" class="empty-state">Sin transacciones con esos filtros. Registra un ingreso o gasto, o importa tus datos de Google Sheets.</td></tr>';
@@ -697,13 +776,15 @@ function renderDeudas(){
   $('debtsTableBody').innerHTML = pag.items.length ? pag.items.map(function(d){
     var estado = d.status === 'paid' || gfNum(d.currentBalance) <= 0.005
       ? '<span class="badge badge-paid">Pagada</span>' : '<span class="badge badge-active">Activa</span>';
-    return '<tr><td>' + esc(d.registrationDate) + '</td><td>' + esc(etiquetaTipoDeuda(d.debtType)) + '</td>' +
-      '<td>' + esc(d.description) + (d.cargadaATarjeta ? '<div class="small muted">Cargada a la tarjeta</div>' : '') + '</td>' +
-      '<td class="money">' + fmtMXN(d.originalAmount) + '</td>' +
-      '<td class="money">' + fmtMXN(d.currentBalance) + '</td>' +
-      '<td class="money">' + fmtMXN(d.monthlyPayment) + '</td>' +
-      '<td>' + gfNum(d.interestRate) + '%</td><td>' + esc(d.dueDate || '—') + '</td><td>' + estado + '</td>' +
-      '<td><button class="btn btn-success btn-sm" data-accion="pagar-deuda" data-id="' + esc(d.id) + '" type="button">💳 Pagar</button>' +
+    return '<tr>' + celda('Fecha', esc(d.registrationDate)) +
+      celda('Tipo', esc(etiquetaTipoDeuda(d.debtType))) +
+      celda('Descripción', esc(d.description) + (d.cargadaATarjeta ? '<div class="small muted">Cargada a la tarjeta</div>' : '')) +
+      celda('Monto original', fmtMXN(d.originalAmount), 'money') +
+      celda('Saldo actual', fmtMXN(d.currentBalance), 'money') +
+      celda('Pago mensual', fmtMXN(d.monthlyPayment), 'money') +
+      celda('Tasa %', gfNum(d.interestRate) + '%') +
+      celda('Vence', esc(d.dueDate || '—')) + celda('Estado', estado) +
+      '<td data-label="Acciones"><button class="btn btn-success btn-sm" data-accion="pagar-deuda" data-id="' + esc(d.id) + '" type="button">💳 Pagar</button>' +
       '<button class="btn btn-primary btn-sm" data-accion="editar-deuda" data-id="' + esc(d.id) + '" type="button">✏️</button>' +
       '<button class="btn btn-outline-dark btn-sm" data-accion="amortizacion-deuda" data-id="' + esc(d.id) + '" type="button">📊</button>' +
       '<button class="btn btn-danger btn-sm" data-accion="borrar-deuda" data-id="' + esc(d.id) + '" type="button">🗑️</button></td></tr>';
@@ -724,10 +805,11 @@ function renderPagos(){
     var tipo = p.kind === 'liquidacion_tarjeta'
       ? '💳 Liquidación tarjeta (corte ' + esc(p.cardCycle) + ')'
       : esc(p.paymentType);
-    return '<tr><td>' + esc(p.date) + '</td><td>' + tipo + '</td><td>' + esc(p.description || '—') + '</td>' +
-      '<td>' + esc(etiquetaMetodo(p.paymentMethod)) + '</td>' +
-      '<td class="money">' + fmtMXN(p.amount) + '</td>' +
-      '<td><button class="btn btn-primary btn-sm" data-accion="editar-pago" data-id="' + esc(p.id) + '" type="button">✏️</button>' +
+    return '<tr>' + celda('Fecha', esc(p.date)) + celda('Tipo', tipo) +
+      celda('Descripción', esc(p.description || '—')) +
+      celda('Método', esc(etiquetaMetodo(p.paymentMethod))) +
+      celda('Monto', fmtMXN(p.amount), 'money') +
+      '<td data-label="Acciones"><button class="btn btn-primary btn-sm" data-accion="editar-pago" data-id="' + esc(p.id) + '" type="button">✏️</button>' +
       '<button class="btn btn-danger btn-sm" data-accion="borrar-pago" data-id="' + esc(p.id) + '" type="button">🗑️</button></td></tr>';
   }).join('') : '<tr><td colspan="6" class="empty-state">Sin pagos registrados.</td></tr>';
   renderPaginacion('paymentsPagination', pag.pagina, pag.totalPaginas, function(n){
@@ -806,14 +888,15 @@ function renderInversiones(){
           (gfNum(i.yieldPct) > 0 ? ' · ' + gfNum(i.yieldPct) + '%' : '')
         : 'No paga')
       : '—';
-    return '<tr><td>' + esc(i.date) + '</td><td>' + esc(etiquetaTipoInversion(i.type)) + '</td>' +
-      '<td>' + (i.stockName ? '<strong>' + esc(i.stockName) + '</strong> ' + badgeClase(i.assetClass) : '—') + '</td>' +
-      '<td>' + esc(i.platform || '—') + '</td>' +
-      '<td class="money">' + fmtMXN(i.amount) + '</td>' +
-      '<td>' + (gfNum(i.quantity) || '—') + '</td>' +
-      '<td class="money">' + (gfNum(i.stockPrice) ? fmtMXN(i.stockPrice) : '—') + '</td>' +
-      '<td>' + esc(dividendo) + '</td><td>' + estado + '</td>' +
-      '<td><button class="btn btn-primary btn-sm" data-accion="editar-inversion" data-id="' + esc(i.id) + '" type="button">✏️</button>' +
+    return '<tr>' + celda('Fecha', esc(i.date)) +
+      celda('Tipo', esc(etiquetaTipoInversion(i.type))) +
+      celda('Activo / Clase', i.stockName ? '<strong>' + esc(i.stockName) + '</strong> ' + badgeClase(i.assetClass) : '—') +
+      celda('Plataforma', esc(i.platform || '—')) +
+      celda('Monto', fmtMXN(i.amount), 'money') +
+      celda('Cantidad', gfNum(i.quantity) || '—') +
+      celda('Precio compra', gfNum(i.stockPrice) ? fmtMXN(i.stockPrice) : '—', 'money') +
+      celda('Dividendo', esc(dividendo)) + celda('Estado', estado) +
+      '<td data-label="Acciones"><button class="btn btn-primary btn-sm" data-accion="editar-inversion" data-id="' + esc(i.id) + '" type="button">✏️</button>' +
       (i.stockName && i.status === 'active'
         ? '<button class="btn btn-warning btn-sm" data-accion="vender-inversion" data-id="' + esc(i.id) + '" type="button">💰</button>' +
           '<button class="btn btn-success btn-sm" data-accion="dividendo-inversion" data-id="' + esc(i.id) + '" type="button">💎</button>' : '') +
@@ -836,10 +919,12 @@ function renderInversiones(){
   UI.paginaVentas = pagVentas.pagina;
   $('salesTableBody').innerHTML = pagVentas.items.length ? pagVentas.items
     .map(function(v){
-      return '<tr><td>' + esc(v.saleDate) + '</td><td>' + esc(tickerDe(v.investmentId)) + '</td>' +
-        '<td class="money">' + fmtMXN(v.salePrice) + '</td><td>' + esc(v.quantitySold) + '</td>' +
-        '<td class="money ' + claseSigno(v.profitLoss) + '">' + fmtMXN(v.profitLoss) + '</td>' +
-        '<td><button class="btn btn-primary btn-sm" data-accion="editar-venta" data-id="' + esc(v.id) + '" type="button">✏️</button>' +
+      return '<tr>' + celda('Fecha', esc(v.saleDate)) +
+        celda('Activo', esc(tickerDe(v.investmentId))) +
+        celda('Precio', fmtMXN(v.salePrice), 'money') +
+        celda('Cantidad', esc(v.quantitySold)) +
+        celda('Ganancia', fmtMXN(v.profitLoss), 'money ' + claseSigno(v.profitLoss)) +
+        '<td data-label="Acciones"><button class="btn btn-primary btn-sm" data-accion="editar-venta" data-id="' + esc(v.id) + '" type="button">✏️</button>' +
         '<button class="btn btn-danger btn-sm" data-accion="borrar-venta" data-id="' + esc(v.id) + '" type="button">🗑️</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="empty-state">Sin ventas.</td></tr>';
   renderPaginacion('salesPagination', pagVentas.pagina, pagVentas.totalPaginas, function(n){
@@ -851,11 +936,12 @@ function renderInversiones(){
   UI.paginaDividendos = pagDividendos.pagina;
   $('dividendsTableBody').innerHTML = pagDividendos.items.length ? pagDividendos.items
     .map(function(d){
-      return '<tr><td>' + esc(d.dividendDate) + '</td><td>' + esc(tickerDe(d.investmentId)) + '</td>' +
-        '<td class="money positive">' + fmtMXN(d.dividendAmount) + '</td>' +
-        '<td>' + (gfNum(d.yieldPercentage) ? gfNum(d.yieldPercentage) + '%' : '—') + '</td>' +
-        '<td>' + esc(etiquetaFrecuencia(d.frequency)) + '</td>' +
-        '<td><button class="btn btn-primary btn-sm" data-accion="editar-dividendo" data-id="' + esc(d.id) + '" type="button">✏️</button>' +
+      return '<tr>' + celda('Fecha', esc(d.dividendDate)) +
+        celda('Activo', esc(tickerDe(d.investmentId))) +
+        celda('Monto', fmtMXN(d.dividendAmount), 'money positive') +
+        celda('Yield', gfNum(d.yieldPercentage) ? gfNum(d.yieldPercentage) + '%' : '—') +
+        celda('Frecuencia', esc(etiquetaFrecuencia(d.frequency))) +
+        '<td data-label="Acciones"><button class="btn btn-primary btn-sm" data-accion="editar-dividendo" data-id="' + esc(d.id) + '" type="button">✏️</button>' +
         '<button class="btn btn-danger btn-sm" data-accion="borrar-dividendo" data-id="' + esc(d.id) + '" type="button">🗑️</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="empty-state">Sin dividendos cobrados.</td></tr>';
   renderPaginacion('dividendsPagination', pagDividendos.pagina, pagDividendos.totalPaginas, function(n){
@@ -916,27 +1002,28 @@ function renderPortafolio(){
     : '<p class="muted">Sin posiciones GBM activas. Registra compras para ver concentración y diversificación.</p>';
 
   $('positionsTableBody').innerHTML = a.posiciones.length ? a.posiciones.map(function(p){
-    return '<tr><td><strong>' + esc(p.ticker) + '</strong></td><td>' + badgeClase(p.assetClass) + '</td>' +
-      '<td>' + esc(p.quantity) + '</td>' +
-      '<td class="money">' + fmtMXN(p.averageCost) + '</td>' +
-      '<td class="money">' + (p.sinPrecioActual ? '<span class="muted">sin capturar</span>' : fmtMXN(p.currentPrice)) +
-      (p.priceUpdatedAt ? '<div class="small muted">' + esc(String(p.priceUpdatedAt).slice(0,10)) + '</div>' : '') + '</td>' +
-      '<td class="money">' + fmtMXN(p.currentValue) + '</td>' +
-      '<td class="money ' + claseSigno(p.plusvalia) + '">' + fmtMXN(p.plusvalia) + '</td>' +
-      '<td class="' + claseSigno(p.plusvaliaPct) + '">' + fmtPct(p.plusvaliaPct) + '</td>' +
-      '<td>' + (p.paysDividend ? '💎 ' + etiquetaFrecuencia(p.dividendFrequency) +
+    return '<tr>' + celda('Activo', '<strong>' + esc(p.ticker) + '</strong>') +
+      celda('Clase', badgeClase(p.assetClass)) +
+      celda('Cantidad', esc(p.quantity)) +
+      celda('Costo promedio', fmtMXN(p.averageCost), 'money') +
+      celda('Precio actual', (p.sinPrecioActual ? '<span class="muted">sin capturar</span>' : fmtMXN(p.currentPrice)) +
+      (p.priceUpdatedAt ? '<div class="small muted">' + esc(String(p.priceUpdatedAt).slice(0,10)) + '</div>' : ''), 'money') +
+      celda('Valor actual', fmtMXN(p.currentValue), 'money') +
+      celda('Plusvalía $', fmtMXN(p.plusvalia), 'money ' + claseSigno(p.plusvalia)) +
+      celda('Plusvalía %', fmtPct(p.plusvaliaPct), claseSigno(p.plusvaliaPct)) +
+      celda('Dividendo', p.paysDividend ? '💎 ' + etiquetaFrecuencia(p.dividendFrequency) +
         (p.yieldPct > 0 ? ' · ' + p.yieldPct + '%' : '') +
-        '<div class="small muted">cobrados ' + fmtMXN(p.dividendosCobrados) + '</div>' : 'No paga') + '</td>' +
-      '<td class="money">' + (p.proximoDividendoEstimado > 0 ? fmtMXN(p.proximoDividendoEstimado) : '—') + '</td></tr>';
+        '<div class="small muted">cobrados ' + fmtMXN(p.dividendosCobrados) + '</div>' : 'No paga') +
+      celda('Próximo est.', p.proximoDividendoEstimado > 0 ? fmtMXN(p.proximoDividendoEstimado) : '—', 'money') + '</tr>';
   }).join('') : '<tr><td colspan="10" class="empty-state">Sin posiciones. Agrega compras GBM en Inversiones.</td></tr>';
 
   $('portfolioDetailTableBody').innerHTML = a.composicion.length ? a.composicion.map(function(c){
-    return '<tr><td>' + badgeClase(c.clase) + '</td>' +
-      '<td class="money">' + fmtMXN(c.invertido) + '</td>' +
-      '<td class="money">' + fmtMXN(c.valor) + '</td>' +
-      '<td>' + c.porcentaje.toFixed(1) + '%</td>' +
-      '<td class="money ' + claseSigno(c.plusvalia) + '">' + fmtMXN(c.plusvalia) + ' (' + fmtPct(c.plusvaliaPct) + ')</td>' +
-      '<td>' + c.posiciones + '</td></tr>';
+    return '<tr>' + celda('Clase', badgeClase(c.clase)) +
+      celda('Invertido', fmtMXN(c.invertido), 'money') +
+      celda('Valor actual', fmtMXN(c.valor), 'money') +
+      celda('% Portafolio', c.porcentaje.toFixed(1) + '%') +
+      celda('Plusvalía', fmtMXN(c.plusvalia) + ' (' + fmtPct(c.plusvaliaPct) + ')', 'money ' + claseSigno(c.plusvalia)) +
+      celda('Posiciones', c.posiciones) + '</tr>';
   }).join('') : '<tr><td colspan="6" class="empty-state">Sin datos del portafolio.</td></tr>';
 }
 /* ===== FIN: renderPortafolio ===== */
@@ -945,50 +1032,412 @@ function renderPortafolio(){
 function renderPresupuesto(){
   var e = DB.estado;
   var dist = e.config.distribucion;
+  var conPPR = tienePPR();
   setText('pctBaseLabel', dist.base);
   setText('pctPersonalLabel', dist.personal);
   setText('pctInversionLabel', dist.inversion);
-  var ultima = e.presupuesto.slice().sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); })[0];
+  /* Sub-tarjeta y caja fiscal PPR: solo existen si tiene PPR. */
+  $('budgetPPRItem').innerHTML = conPPR
+    ? '<div class="budget-sub-item"><div class="budget-sub-item-title">🏦 A PPR</div>' +
+      '<div class="budget-sub-item-amount money" id="budgetPPR">$0.00</div></div>'
+    : '';
+  $('pprInfoBox').innerHTML = conPPR
+    ? '<div class="ppr-info-box"><div class="ppr-info-title">🏦 Beneficio Fiscal del PPR</div>' +
+      '<p class="small">Al invertir en un Plan Personal de Retiro (PPR), el SAT puede devolverte parte de lo aportado como saldo a favor en tu declaración anual, con límites según tus ingresos y UMAs. Verifica las reglas vigentes antes de aportar.</p></div>'
+    : '';
+  var notaHist = $('pprHistoricoNota');
+  if (notaHist){
+    var montoHist = pprHistorico();
+    notaHist.hidden = conPPR || montoHist <= 0.005;
+    notaHist.textContent = notaHist.hidden ? ''
+      : 'ℹ️ Tienes ' + fmtMXN(montoHist) + ' asignado a PPR en registros anteriores; no se borró. Activa «Tengo PPR» en Ajustes si aplica.';
+  }
+  var ultimaCruda = e.presupuesto.slice().sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); })[0];
+  var ultima = ultimaCruda ? gfNormalizarPresupuesto(ultimaCruda) : null;
   var bolsas = gfBolsas(e);
   if (ultima){
     $('lastSalaryInfo').innerHTML = '<p>Última distribución (' +
       esc(etiquetaCategoria(ultima.type, 'income')) + ') del <strong>' + esc(ultima.date) + '</strong>: ' +
       '<strong class="money">' + fmtMXN(ultima.amount) + '</strong></p>' +
       '<p class="small muted">Base ' + fmtMXN(ultima.essentials) + ' · Personales ' + fmtMXN(ultima.personal) +
-      ' · Inversión apartada ' + fmtMXN(ultima.investment) + '</p>';
+      ' · Inversión apartada ' + fmtMXN(ultima.investment) +
+      ' · Destino: ' + esc(etiquetaDestino(ultima.destinoInversion)) + '</p>';
     setMoney('budgetEssentials', ultima.essentials);
     setMoney('budgetPersonal', ultima.personal);
     setMoney('budgetInvestment', ultima.investment);
-    setMoney('budgetPPR', ultima.ppr);
-    setMoney('budgetOtherInvestments', ultima.nuGbm);
+    setMoney('budgetGBM', ultima.montoGBM);
+    setMoney('budgetFondo', ultima.montoFondoEmergencia);
+    if (conPPR) setMoney('budgetPPR', ultima.montoPPR);
     setMoney('budgetPantry', gfPresupuestoDespensa(ultima.essentials, 1).total);
   } else {
     $('lastSalaryInfo').innerHTML = '<p class="muted">Aún no hay distribuciones. Registra una nómina, tiempo extra, prima dominical o trabajo independiente con el interruptor de bolsas activado para ver la distribución automática.</p>';
-    ['budgetEssentials','budgetPersonal','budgetInvestment','budgetPPR','budgetOtherInvestments','budgetPantry']
+    ['budgetEssentials','budgetPersonal','budgetInvestment','budgetGBM','budgetFondo','budgetPantry']
       .forEach(function(id){ setMoney(id, 0); });
+    if (conPPR) setMoney('budgetPPR', 0);
   }
   setMoney('bolsaBaseSaldo', bolsas.saldo.base);
   setMoney('bolsaPersonalSaldo', bolsas.saldo.personal);
   setMoney('bolsaInversionSaldo', bolsas.apartadoInversion);
   setMoney('budgetPersonalAvailable', bolsas.disponibleParaGastar);
+  /* Historial: columnas de destino; PPR solo si aplica. */
+  $('budgetHistoryHead').innerHTML = '<tr><th>Fecha</th><th>Tipo de ingreso</th><th>Monto</th>' +
+    '<th>Base</th><th>Personales</th><th>Inversión</th><th>Destino del apartado</th>' +
+    '<th>📈 GBM</th><th>🛡️ Fondo DIDI/Nu</th>' + (conPPR ? '<th>🏦 PPR</th>' : '') +
+    '<th>Acciones</th></tr>';
   var historialDist = e.presupuesto.slice()
     .sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
   var pagDist = paginar(historialDist, UI.paginaDistribuciones, UI.porPagina);
   UI.paginaDistribuciones = pagDist.pagina;
   $('budgetHistoryBody').innerHTML = pagDist.items.length ? pagDist.items
-    .map(function(b){
-      return '<tr><td>' + esc(b.date) + '</td><td>' + esc(etiquetaCategoria(b.type, 'income')) +
-        '</td><td class="money">' + fmtMXN(b.amount) + '</td>' +
-        '<td class="money">' + fmtMXN(b.essentials) + '</td><td class="money">' + fmtMXN(b.personal) + '</td>' +
-        '<td class="money">' + fmtMXN(b.investment) + '</td><td class="money">' + fmtMXN(b.ppr) + '</td>' +
-        '<td class="money">' + fmtMXN(b.nuGbm) + '</td>' +
-        '<td><button class="btn btn-danger btn-sm" data-accion="borrar-distribucion" data-id="' + esc(b.id) + '" type="button">🗑️</button></td></tr>';
-    }).join('') : '<tr><td colspan="9" class="empty-state">Sin distribuciones todavía.</td></tr>';
+    .map(function(cruda){
+      var b = gfNormalizarPresupuesto(cruda);
+      return '<tr>' + celda('Fecha', esc(b.date)) +
+        celda('Tipo de ingreso', esc(etiquetaCategoria(b.type, 'income'))) +
+        celda('Monto', fmtMXN(b.amount), 'money') +
+        celda('Base', fmtMXN(b.essentials), 'money') +
+        celda('Personales', fmtMXN(b.personal), 'money') +
+        celda('Inversión', fmtMXN(b.investment), 'money') +
+        celda('Destino del apartado', esc(etiquetaDestino(b.destinoInversion))) +
+        celda('📈 GBM', fmtMXN(b.montoGBM), 'money') +
+        celda('🛡️ Fondo DIDI/Nu', fmtMXN(b.montoFondoEmergencia), 'money') +
+        (conPPR ? celda('🏦 PPR', fmtMXN(b.montoPPR), 'money') : '') +
+        '<td data-label="Acciones"><button class="btn btn-danger btn-sm" data-accion="borrar-distribucion" data-id="' + esc(b.id) + '" type="button">🗑️</button></td></tr>';
+    }).join('') : '<tr><td colspan="' + (conPPR ? 11 : 10) + '" class="empty-state">Sin distribuciones todavía.</td></tr>';
   renderPaginacion('budgetHistoryPagination', pagDist.pagina, pagDist.totalPaginas, function(n){
     UI.paginaDistribuciones = n; renderPresupuesto(); aplicarPrivacidad();
   });
 }
 /* ===== FIN: renderPresupuesto ===== */
+
+
+/* ============================================================
+   INICIO: Mi despensa — checklist, presupuesto ajustado y compra
+   Qué hace: marcas cada artículo como tengo/poco/falta (o sin
+   revisar), editas cantidad típica, precio y duración, y la app
+   estima días de comida y cuánto gastar esta vez en vez de los
+   $2,000 parejos. Registrar la compra crea el gasto de despensa
+   y marca los artículos como «tengo». Todo se guarda al momento
+   con DB.guardar().
+   ============================================================ */
+var ETIQUETAS_DESPENSA_CATEGORIA = {fresco:'🥬 Fresco', proteina:'🍗 Proteína',
+  lacteos:'🧀 Lácteos', despensa_seca:'🥫 Despensa seca',
+  limpieza_hogar:'🧼 Limpieza / hogar', gustos:'🍫 Gustos'};
+var ETIQUETAS_DESPENSA_ESTADO = {sin_revisar:'Sin revisar', tengo:'✅ Tengo',
+  poco:'⚠️ Poco', falta:'❌ Falta'};
+function renderDespensa(){
+  var panel = $('despensaPanel');
+  if (!panel) return;
+  var a = gfAnalisisDespensa(DB.estado);
+  var c = a.conteos;
+  var diasTexto = a.diasComidaEstimados === null
+    ? '— (revisa tu comida para estimarlos)'
+    : (Math.round(a.diasComidaEstimados * 10) / 10) + ' días' +
+      (a.diasComidaEsManual ? ' (capturados por ti)' : ' estimados');
+  var comparacion = a.costoLista <= 0
+    ? 'No necesitas comprar nada de la lista por ahora: presupuesto ajustado $0.00.'
+    : a.sobraVsReferencia > 0
+      ? 'Te sobran <strong class="money">' + fmtMXN(a.sobraVsReferencia) +
+        '</strong> contra tu referencia de ' + fmtMXN(a.presupuestoReferencia) + '.'
+      : a.faltaVsReferencia > 0
+        ? 'Te faltan <strong class="money">' + fmtMXN(a.faltaVsReferencia) +
+          '</strong> sobre tu referencia de ' + fmtMXN(a.presupuestoReferencia) + '.'
+        : 'Justo en tu referencia de ' + fmtMXN(a.presupuestoReferencia) + '.';
+  var posponer = (a.diasComidaEstimados !== null && a.diasComidaEstimados >= 15 &&
+      a.costoLista > 0 && a.costoLista <= a.presupuestoReferencia / 2)
+    ? '<p class="small">💡 Tienes comida para varios días y la lista sale barata: puedes posponer la compra grande y solo reponer lo que falta.</p>'
+    : '';
+  var primeraRevision = c.sin_revisar > 0
+    ? '<p class="small"><strong>👀 Primero revisa tu despensa:</strong> ' + c.sin_revisar +
+      ' de ' + c.total + ' artículos están sin revisar. Marca qué tienes, qué queda poco y qué falta; la app no asume que tienes todo.</p>'
+    : '';
+  panel.innerHTML =
+    primeraRevision +
+    '<div class="despensa-panel-compra">' +
+    '<h4>¿Necesito gastar ' + fmtMXN(a.presupuestoReferencia) + '?</h4>' +
+    '<p class="small">Días de comida: <strong>' + diasTexto + '</strong>. ' +
+    esc(a.notaDiasComida) + '</p>' +
+    '<p class="small">Lista de compra sugerida (falta completo + poco a la mitad): ' +
+    '<strong class="money">' + fmtMXN(a.costoLista) + '</strong> en ' +
+    a.listaCompra.length + ' artículo(s). Presupuesto ajustado de esta vez: ' +
+    '<strong class="money">' + fmtMXN(a.presupuestoAjustado) + '</strong>. ' +
+    comparacion + '</p>' + posponer +
+    '<div class="form-row">' +
+    '<div class="form-group"><label for="despensaDiasManual">Días de comida que calculas tú (opcional, manda)</label>' +
+    '<input type="number" id="despensaDiasManual" min="0" step="1" placeholder="Vacío = estimado" value="' +
+    (DB.estado.config.diasComidaManual === null || DB.estado.config.diasComidaManual === undefined
+      ? '' : DB.estado.config.diasComidaManual) + '"></div>' +
+    '<div class="form-group"><label for="despensaPresupuestoRef">Presupuesto de referencia (MXN)</label>' +
+    '<input type="number" id="despensaPresupuestoRef" min="0" step="0.01" value="' +
+    a.presupuestoReferencia + '"></div></div>' +
+    '<p class="small muted">Conteo: ✅ tengo ' + c.tengo + ' · ⚠️ poco ' + c.poco +
+    ' · ❌ falta ' + c.falta + ' · sin revisar ' + c.sin_revisar +
+    ' de ' + c.total + ' artículos.</p></div>' +
+    '<div class="despensa-filtros">' +
+    '<div class="form-group"><label for="despensaBuscador">🔎 Buscar artículo</label>' +
+    '<input type="search" id="despensaBuscador" placeholder="Frijol, leche…" value="' +
+    esc(UI.despensaBusqueda) + '"></div>' +
+    '<div class="form-group"><label for="despensaFiltroEstado">Estado</label>' +
+    '<select id="despensaFiltroEstado">' +
+    ['todos','sin_revisar','tengo','poco','falta'].map(function(v){
+      return '<option value="' + v + '"' +
+        (UI.despensaFiltroEstado === v ? ' selected' : '') + '>' +
+        (v === 'todos' ? 'Todos' : ETIQUETAS_DESPENSA_ESTADO[v]) + '</option>';
+    }).join('') + '</select></div>' +
+    '<div class="form-group"><label for="despensaFiltroCategoria">Categoría</label>' +
+    '<select id="despensaFiltroCategoria"><option value="todas"' +
+    (UI.despensaFiltroCategoria === 'todas' ? ' selected' : '') + '>Todas</option>' +
+    GF_CATEGORIAS_DESPENSA.map(function(cat){
+      return '<option value="' + cat + '"' +
+        (UI.despensaFiltroCategoria === cat ? ' selected' : '') + '>' +
+        ETIQUETAS_DESPENSA_CATEGORIA[cat] + '</option>';
+    }).join('') + '</select></div></div>' +
+    '<div id="despensaLista"></div>' +
+    '<h4 style="margin:18px 0 6px;">🧾 Registrar compra</h4>' +
+    '<div id="despensaCompra"></div>' +
+    '<h4 style="margin:18px 0 6px;">➕ Agregar artículo</h4>' +
+    '<div class="form-row-3">' +
+    '<div class="form-group"><label for="despensaNuevoNombre">Nombre</label>' +
+    '<input type="text" id="despensaNuevoNombre" placeholder="Ej: Arroz 1 kg"></div>' +
+    '<div class="form-group"><label for="despensaNuevoCantidad">Cantidad típica</label>' +
+    '<input type="text" id="despensaNuevoCantidad" value="1"></div>' +
+    '<div class="form-group"><label for="despensaNuevoPrecio">Precio referencia</label>' +
+    '<input type="number" id="despensaNuevoPrecio" min="0" step="0.01" placeholder="0.00"></div></div>' +
+    '<div class="form-row">' +
+    '<div class="form-group"><label for="despensaNuevoCategoria">Categoría</label>' +
+    '<select id="despensaNuevoCategoria">' + GF_CATEGORIAS_DESPENSA.map(function(cat){
+      return '<option value="' + cat + '">' + ETIQUETAS_DESPENSA_CATEGORIA[cat] + '</option>';
+    }).join('') + '</select></div>' +
+    '<div class="form-group"><label for="despensaNuevoDuracion">Duración (días)</label>' +
+    '<input type="number" id="despensaNuevoDuracion" min="1" step="1" placeholder="Según categoría"></div></div>' +
+    '<button class="btn btn-primary" id="despensaAgregarBtn" type="button">➕ Agregar a mi despensa</button>';
+  renderListaDespensa();
+  renderCompraDespensa(a);
+}
+/* --- INICIO: renderListaDespensa — artículos con filtros --- */
+function renderListaDespensa(){
+  var caja = $('despensaLista');
+  if (!caja) return;
+  var busqueda = UI.despensaBusqueda.toLowerCase();
+  var items = (DB.estado.despensa || []).map(gfNormalizarDespensaItem)
+    .filter(function(item){
+      if (UI.despensaFiltroEstado !== 'todos' && item.estado !== UI.despensaFiltroEstado) return false;
+      if (UI.despensaFiltroCategoria !== 'todas' && item.categoria !== UI.despensaFiltroCategoria) return false;
+      if (busqueda && item.nombre.toLowerCase().indexOf(busqueda) < 0) return false;
+      return true;
+    });
+  caja.innerHTML = items.length ? items.map(function(item){
+    return '<div class="despensa-item estado-' + item.estado + '">' +
+      '<div class="despensa-item-head"><span class="despensa-item-nombre">' +
+      esc(item.nombre) + '</span>' +
+      '<span class="small muted">' + ETIQUETAS_DESPENSA_CATEGORIA[item.categoria] +
+      ' · <span class="money">' + fmtMXN(item.ultimoPrecio !== null && item.ultimoPrecio > 0
+        ? item.ultimoPrecio : item.precioReferencia) + '</span>' +
+      (item.ultimaCompraFecha ? ' · comprado ' + esc(item.ultimaCompraFecha) : '') +
+      '</span></div>' +
+      '<div class="despensa-estados" role="group" aria-label="Estado de ' + esc(item.nombre) + '">' +
+      ['tengo','poco','falta','sin_revisar'].map(function(estado){
+        return '<button class="despensa-estado-btn' +
+          (item.estado === estado ? ' activo-' + estado : '') +
+          '" type="button" data-despensa-estado="' + estado +
+          '" data-id="' + esc(item.id) + '" aria-pressed="' +
+          (item.estado === estado) + '">' +
+          ETIQUETAS_DESPENSA_ESTADO[estado] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="despensa-campos">' +
+      '<div class="form-group"><label>Cantidad típica</label>' +
+      '<input type="text" data-despensa-campo="cantidadTipica" data-id="' + esc(item.id) +
+      '" value="' + esc(item.cantidadTipica) + '"></div>' +
+      '<div class="form-group"><label>Precio referencia</label>' +
+      '<input type="number" min="0" step="0.01" data-despensa-campo="precioReferencia" data-id="' +
+      esc(item.id) + '" value="' + item.precioReferencia + '"></div>' +
+      '<div class="form-group"><label>Dura (días)</label>' +
+      '<input type="number" min="1" step="1" data-despensa-campo="duracionDias" data-id="' +
+      esc(item.id) + '" value="' + item.duracionDias + '"></div>' +
+      '<div class="form-group"><label>Queda % (opcional)</label>' +
+      '<input type="number" min="0" max="100" step="1" data-despensa-campo="quedaPct" data-id="' +
+      esc(item.id) + '" placeholder="—" value="' +
+      (item.quedaPct === null ? '' : item.quedaPct) + '"></div></div>' +
+      '<div class="toolbar" style="margin-top:8px;">' +
+      '<button class="btn btn-danger btn-sm" type="button" data-despensa-borrar="' +
+      esc(item.id) + '">🗑️ Quitar artículo</button></div></div>';
+  }).join('')
+  : '<p class="muted">Ningún artículo con esos filtros.</p>';
+}
+/* --- FIN: renderListaDespensa --- */
+
+/* --- INICIO: renderCompraDespensa — lista sugerida y registro --- */
+function renderCompraDespensa(a){
+  var caja = $('despensaCompra');
+  if (!caja) return;
+  a = a || gfAnalisisDespensa(DB.estado);
+  if (!a.listaCompra.length){
+    caja.innerHTML = '<p class="muted">Marca artículos como «falta» o «poco» y aquí aparecerá tu lista de compra sugerida.</p>';
+    return;
+  }
+  caja.innerHTML =
+    '<p class="small muted">Selecciona lo que compraste (vienen marcados todos los que faltan o quedan poco), captura precios nuevos si cambiaron y el total real del ticket si lo tienes.</p>' +
+    a.listaCompra.map(function(item){
+      return '<div class="despensa-compra-item">' +
+        '<label><input type="checkbox" data-despensa-compra="' + esc(item.id) + '" checked> ' +
+        '<span>' + esc(item.nombre) + ' <span class="small muted">(' +
+        ETIQUETAS_DESPENSA_ESTADO[item.estado] + ' · estimado ' +
+        '<span class="money">' + fmtMXN(item.costoEstimado) + '</span>)</span></span></label>' +
+        '<input class="precio-nuevo" type="number" min="0" step="0.01" ' +
+        'data-despensa-precio="' + esc(item.id) + '" placeholder="Precio nuevo (opcional)"></div>';
+    }).join('') +
+    '<div class="form-row" style="margin-top:12px;">' +
+    '<div class="form-group"><label for="despensaTotalReal">Total real del ticket (opcional)</label>' +
+    '<input type="number" id="despensaTotalReal" min="0" step="0.01" placeholder="Vacío = suma estimada ' +
+    fmtMXN(a.costoLista) + '"></div>' +
+    '<div class="form-group"><label for="despensaFechaCompra">Fecha de compra</label>' +
+    '<input type="date" id="despensaFechaCompra" value="' + gfHoy() + '"></div></div>' +
+    '<div class="toolbar">' +
+    '<button class="btn btn-outline-dark btn-sm" id="despensaMarcarTodosBtn" type="button">☑️ Marcar todos falta/poco</button>' +
+    '<button class="btn btn-success" id="despensaRegistrarCompraBtn" type="button">🧾 Registrar compra y crear gasto</button></div>';
+}
+/* --- FIN: renderCompraDespensa --- */
+
+/* --- INICIO: acciones de despensa (guardar cada cambio) --- */
+function buscarItemDespensa(id){
+  return (DB.estado.despensa || []).find(function(i){
+    return String(i.id) === String(id);
+  }) || null;
+}
+function registrarCompraDespensaUI(){
+  var ids = [];
+  var precios = {};
+  document.querySelectorAll('[data-despensa-compra]:checked').forEach(function(check){
+    ids.push(check.getAttribute('data-despensa-compra'));
+  });
+  if (!ids.length){
+    toast('Selecciona al menos un artículo comprado.', 'warning'); return;
+  }
+  document.querySelectorAll('[data-despensa-precio]').forEach(function(input){
+    var precio = gfNum(input.value);
+    if (precio > 0) precios[input.getAttribute('data-despensa-precio')] = precio;
+  });
+  var totalTexto = String($('despensaTotalReal').value || '').trim();
+  var resultado = gfRegistrarCompraDespensa(DB.estado, ids, precios,
+    totalTexto === '' ? null : Number(totalTexto),
+    $('despensaFechaCompra').value || gfHoy());
+  DB.guardar();
+  var gasto = resultado.gastoSugerido;
+  if (gfNum(gasto.amount) > 0){
+    DB.guardarRegistro('transacciones', gfNormalizarTransaccion({
+      date:gasto.date, type:'expense', category:'despensa',
+      description:gasto.description, amount:gasto.amount,
+      paymentMethod:'debito', bolsa:'base'
+    }));
+  }
+  DB.guardar();
+  refrescarTodo();
+  toast('Compra registrada: ' + resultado.actualizados.length +
+    ' artículo(s) marcados como «tengo» y gasto de despensa por ' +
+    fmtMXN(resultado.totalReal) + '.', 'success');
+}
+function agregarArticuloDespensaUI(){
+  var nombre = $('despensaNuevoNombre').value.trim();
+  if (!nombre){ toast('Captura el nombre del artículo.', 'warning'); return; }
+  var categoria = $('despensaNuevoCategoria').value;
+  var id = gfSlugDespensa(nombre);
+  var base = id, n = 2;
+  while (buscarItemDespensa(id)){ id = base + '-' + n; n++; }
+  DB.estado.despensa.push(gfNormalizarDespensaItem({
+    id:id, nombre:nombre,
+    cantidadTipica:$('despensaNuevoCantidad').value || '1',
+    precioReferencia:gfNum($('despensaNuevoPrecio').value),
+    categoria:categoria,
+    duracionDias:gfNum($('despensaNuevoDuracion').value) || GF_DURACION_DESPENSA[categoria],
+    estado:'sin_revisar'
+  }));
+  DB.guardar();
+  refrescarTodo();
+  toast('Artículo agregado a tu despensa: ' + nombre, 'success');
+}
+function conectarDespensa(){
+  var panel = $('despensaPanel');
+  if (!panel) return;
+  panel.addEventListener('click', function(ev){
+    var btnEstado = ev.target.closest ? ev.target.closest('[data-despensa-estado]') : null;
+    if (btnEstado){
+      var item = buscarItemDespensa(btnEstado.getAttribute('data-id'));
+      if (!item) return;
+      item.estado = btnEstado.getAttribute('data-despensa-estado');
+      if (item.estado === 'tengo' && (item.quedaPct === null || item.quedaPct === undefined)){
+        item.quedaPct = 100;
+      }
+      if (item.estado === 'falta') item.quedaPct = 0;
+      DB.guardar();
+      refrescarTodo();
+      return;
+    }
+    var btnBorrar = ev.target.closest ? ev.target.closest('[data-despensa-borrar]') : null;
+    if (btnBorrar){
+      var idBorrar = btnBorrar.getAttribute('data-despensa-borrar');
+      var itemBorrar = buscarItemDespensa(idBorrar);
+      confirmar('🗑️ Quitar artículo',
+        '¿Quitar «' + (itemBorrar ? itemBorrar.nombre : idBorrar) + '» de tu despensa?',
+        function(){
+          DB.estado.despensa = DB.estado.despensa.filter(function(i){
+            return String(i.id) !== String(idBorrar);
+          });
+          DB.guardar();
+          refrescarTodo();
+          toast('Artículo quitado de tu despensa.', 'danger');
+        });
+      return;
+    }
+    if (ev.target.id === 'despensaRegistrarCompraBtn') registrarCompraDespensaUI();
+    else if (ev.target.id === 'despensaAgregarBtn') agregarArticuloDespensaUI();
+    else if (ev.target.id === 'despensaMarcarTodosBtn'){
+      document.querySelectorAll('[data-despensa-compra]').forEach(function(check){
+        check.checked = true;
+      });
+    }
+  });
+  panel.addEventListener('input', function(ev){
+    if (ev.target.id === 'despensaBuscador'){
+      UI.despensaBusqueda = ev.target.value;
+      renderListaDespensa();
+    }
+  });
+  panel.addEventListener('change', function(ev){
+    var el = ev.target;
+    if (el.id === 'despensaFiltroEstado'){
+      UI.despensaFiltroEstado = el.value; renderListaDespensa(); return;
+    }
+    if (el.id === 'despensaFiltroCategoria'){
+      UI.despensaFiltroCategoria = el.value; renderListaDespensa(); return;
+    }
+    if (el.id === 'despensaDiasManual'){
+      var dias = String(el.value || '').trim();
+      DB.estado.config.diasComidaManual = dias === '' ? null : Math.max(0, gfNum(dias)) || null;
+      DB.guardar(); refrescarTodo(); return;
+    }
+    if (el.id === 'despensaPresupuestoRef'){
+      DB.estado.config.presupuestoDespensa = Math.max(0, gfNum(el.value));
+      DB.guardar(); refrescarTodo(); return;
+    }
+    var campo = el.getAttribute ? el.getAttribute('data-despensa-campo') : null;
+    if (campo){
+      var item = buscarItemDespensa(el.getAttribute('data-id'));
+      if (!item) return;
+      if (campo === 'cantidadTipica') item.cantidadTipica = String(el.value || '1');
+      else if (campo === 'precioReferencia') item.precioReferencia = Math.max(0, gfNum(el.value));
+      else if (campo === 'duracionDias') item.duracionDias = Math.max(1, gfNum(el.value) || 1);
+      else if (campo === 'quedaPct'){
+        item.quedaPct = String(el.value || '').trim() === ''
+          ? null : Math.max(0, Math.min(100, gfNum(el.value)));
+      }
+      DB.guardar();
+      refrescarTodo();
+    }
+  });
+}
+/* --- FIN: acciones de despensa --- */
+/* ============================================================
+   FIN: Mi despensa
+   ============================================================ */
 
 /* ===== INICIO: renderMetas ===== */
 function renderMetas(){
@@ -1122,10 +1571,16 @@ function renderReportes(){
   $('survivalAnalysis').innerHTML = '<p class="small muted">Tu gasto base de referencia es ' +
     fmtMXN(liquidez.referenciaMensual) + ' al mes; necesitas al menos ' +
     fmtMXN(liquidez.referenciaMensual / 4.33) + ' por semana para cubrirlo. ' +
-    'Fondo de emergencia ' + (liquidez.fondoEsManual ? 'capturado' : 'estimado') +
-    ' (sin contar GBM ni PPR, que van a largo plazo): ' +
-    '<span class="money">' + fmtMXN(liquidez.fondoContado) + '</span>, ' +
-    liquidez.mesesCubiertos.toFixed(1) + ' meses cubiertos.</p>';
+    'Fondo de emergencia (solo DIDI+Nu' +
+    (liquidez.fondoEsManual ? ', ajuste manual' : '') +
+    '; tu GBM va a largo plazo y no cuenta): ' +
+    '<span class="money">' + fmtMXN(liquidez.fondoContado) + '</span> ' +
+    '(DIDI ' + fmtMXN(liquidez.fondoDidi) + ' + Nu ' + fmtMXN(liquidez.fondoNu) + '), ' +
+    liquidez.mesesCubiertos.toFixed(1) + ' meses cubiertos de ' +
+    liquidez.mesesMeta + ' de meta' +
+    (liquidez.faltaEmergencia > 0 && liquidez.quincenasAlternando !== null
+      ? '; alternando el apartado llegas en ' + liquidez.quincenasAlternando + ' quincenas'
+      : '') + '.</p>';
 }
 /* ===== FIN: renderReportes ===== */
 
@@ -1142,31 +1597,60 @@ function renderAjustes(){
   $('cfgPagoDia').value = cfg.pagoDia;
   $('cfgFrecuenciaNomina').value = cfg.frecuenciaNomina;
   $('cfgMesesEmergencia').value = cfg.mesesEmergencia;
-  /* Saldo real líquido opcional: vacío = estimado. */
+  /* Ajuste saldo DIDI+Nu opcional: vacío = contar DIDI/Nu. */
   $('cfgSaldoLiquidoReal').value =
     (cfg.saldoLiquidoReal === null || cfg.saldoLiquidoReal === undefined)
       ? '' : cfg.saldoLiquidoReal;
+  var liq = gfLiquidez(DB.estado);
   $('cfgSaldoLiquidoNota').textContent =
     (cfg.saldoLiquidoReal === null || cfg.saldoLiquidoReal === undefined)
-      ? 'Ahora mismo tu fondo se estima desde tu historial, excluyendo GBM y PPR.'
-      : 'Saldo real capturado' + (cfg.saldoLiquidoRealFecha
+      ? 'Ahora tu fondo cuenta solo tus inversiones DIDI+Nu registradas: ' +
+        fmtMXN(liq.fondoDidiNu) + ' (DIDI ' + fmtMXN(liq.fondoDidi) +
+        ' + Nu ' + fmtMXN(liq.fondoNu) + ').'
+      : 'Ajuste DIDI+Nu capturado' + (cfg.saldoLiquidoRealFecha
           ? ' el ' + gfFechaLarga(cfg.saldoLiquidoRealFecha) : '') +
-        '. Ese monto manda como fondo contado.';
+        '. Ese monto manda como fondo contado (registrado en inversiones: ' +
+        fmtMXN(liq.fondoDidiNu) + ').';
+  /* PPR opcional: interruptor + % solo cuando está encendido. */
+  $('cfgTienePPR').checked = tienePPR();
+  renderCamposPprAjustes();
   $('cfgPctBase').value = cfg.distribucion.base;
   $('cfgPctPersonal').value = cfg.distribucion.personal;
   $('cfgPctInversion').value = cfg.distribucion.inversion;
-  $('cfgPctPpr').value = cfg.distribucion.ppr;
-  $('cfgPctNuGbm').value = cfg.distribucion.nuGbm;
   actualizarNotaDistribucion();
   $('dataSummary').innerHTML = '<h4>Datos guardados en este navegador</h4>' + resumenDatosHTML();
 }
+/* --- INICIO: renderCamposPprAjustes — % PPR solo si tiene PPR ---
+   Qué hace: crea los campos de % PPR y % Nu/GBM únicamente con
+   el interruptor encendido; apagado no existen en la pantalla. */
+function renderCamposPprAjustes(){
+  var caja = $('cfgPprFields');
+  if (!caja) return;
+  if (!$('cfgTienePPR').checked){ caja.innerHTML = ''; return; }
+  var dist = DB.estado.config.distribucion;
+  caja.innerHTML = '<div class="form-row">' +
+    '<div class="form-group"><label for="cfgPctPpr">De la nómina a PPR</label>' +
+    '<input type="number" id="cfgPctPpr" min="0" max="100" step="1" value="' + gfNum(dist.ppr) + '"></div>' +
+    '<div class="form-group"><label for="cfgPctNuGbm">De la nómina a Nu/GBM</label>' +
+    '<input type="number" id="cfgPctNuGbm" min="0" max="100" step="1" value="' + gfNum(dist.nuGbm) + '"></div></div>';
+  ['cfgPctPpr','cfgPctNuGbm'].forEach(function(id){
+    $(id).addEventListener('input', actualizarNotaDistribucion);
+  });
+}
+/* --- FIN: renderCamposPprAjustes --- */
 function actualizarNotaDistribucion(){
   var suma = gfNum($('cfgPctBase').value) + gfNum($('cfgPctPersonal').value) + gfNum($('cfgPctInversion').value);
-  var sumaInv = gfNum($('cfgPctPpr').value) + gfNum($('cfgPctNuGbm').value);
-  $('cfgDistribucionNota').textContent =
-    'Base + personales + inversión = ' + suma + '% (debe ser 100%). ' +
-    'PPR + Nu/GBM = ' + sumaInv + '% de la nómina (debe igualar el % de inversión).';
-  $('cfgDistribucionNota').style.color = (suma === 100 && sumaInv === gfNum($('cfgPctInversion').value)) ? 'var(--success-dark)' : 'var(--danger)';
+  var texto = 'Base + personales + inversión = ' + suma + '% (debe ser 100%). ';
+  var ok = suma === 100;
+  if ($('cfgTienePPR') && $('cfgTienePPR').checked && $('cfgPctPpr')){
+    var sumaInv = gfNum($('cfgPctPpr').value) + gfNum($('cfgPctNuGbm').value);
+    texto += 'PPR + Nu/GBM = ' + sumaInv + '% de la nómina (debe igualar el % de inversión).';
+    ok = ok && sumaInv === gfNum($('cfgPctInversion').value);
+  } else {
+    texto += 'El apartado va a GBM o a tu fondo DIDI/Nu: eliges el destino en cada nómina y la app sugiere alternar.';
+  }
+  $('cfgDistribucionNota').textContent = texto;
+  $('cfgDistribucionNota').style.color = ok ? 'var(--success-dark)' : 'var(--danger)';
 }
 /* ===== FIN: renderAjustes ===== */
 
@@ -1295,6 +1779,134 @@ function guardarInversionUI(){
    se guarda ligada por transactionId con el tipo real de
    ingreso: editar no duplica, y apagar el interruptor al
    editar elimina la distribución ligada. */
+/* --- INICIO: destino del apartado — opciones y montos ---
+   Qué hace: pinta las tarjetas táctiles de destino (GBM, fondo
+   DIDI/Nu, PPR solo si tiene PPR, repartido). Al editar un
+   registro histórico sin destino se ofrece conservarlo tal
+   cual, y un destino PPR ya guardado se respeta aunque el
+   interruptor esté apagado, para no mover dinero en silencio. */
+function renderOpcionesDestino(seleccionado, esHistoricoSinDestino){
+  var opciones = [
+    {valor:'gbm', titulo:'📈 GBM largo plazo', nota:'Inversión a años, no es para emergencias'},
+    {valor:'fondo_emergencia', titulo:'🛡️ Fondo emergencia DIDI/Nu', nota:'Tu colchón líquido de emergencias'}
+  ];
+  if (tienePPR() || seleccionado === 'ppr'){
+    opciones.push({valor:'ppr', titulo:'🏦 PPR', nota:'Plan Personal de Retiro'});
+  }
+  opciones.push({valor:'repartido', titulo:'🔀 Repartido', nota:'Parte a GBM y parte al fondo'});
+  if (esHistoricoSinDestino){
+    opciones.push({valor:'', titulo:'— Sin destino registrado', nota:'Registro anterior: se conserva tal cual'});
+  }
+  $('destinoOpciones').innerHTML = opciones.map(function(o){
+    return '<label class="destino-opcion"><input type="radio" name="destinoInversion" value="' +
+      esc(o.valor) + '"' + (o.valor === seleccionado ? ' checked' : '') + '>' +
+      '<span>' + esc(o.titulo) + '<small>' + esc(o.nota) + '</small></span></label>';
+  }).join('');
+  $('distMontoPPRWrap').hidden = !(tienePPR() || gfNum($('distMontoPPR').value) > 0);
+}
+function destinoSeleccionado(){
+  var radio = document.querySelector('input[name="destinoInversion"]:checked');
+  return radio ? radio.value : 'gbm';
+}
+function montosDestino(){
+  var apartado = gfNum($('distInversion').value);
+  var destino = destinoSeleccionado();
+  if (destino === 'gbm') return {destino:destino, montoGBM:apartado, montoFondoEmergencia:0, montoPPR:0};
+  if (destino === 'fondo_emergencia') return {destino:destino, montoGBM:0, montoFondoEmergencia:apartado, montoPPR:0};
+  if (destino === 'ppr') return {destino:destino, montoGBM:0, montoFondoEmergencia:0, montoPPR:apartado};
+  if (destino === 'repartido') return {destino:destino,
+    montoGBM:gfNum($('distMontoGBM').value),
+    montoFondoEmergencia:gfNum($('distMontoFondo').value),
+    montoPPR:$('distMontoPPRWrap').hidden ? 0 : gfNum($('distMontoPPR').value)};
+  return {destino:'', montoGBM:0, montoFondoEmergencia:0, montoPPR:0};
+}
+function actualizarDestinoUI(){
+  var destino = destinoSeleccionado();
+  $('repartoDestinoFields').hidden = destino !== 'repartido';
+  var apartado = gfNum($('distInversion').value);
+  var m = montosDestino();
+  var suma = m.montoGBM + m.montoFondoEmergencia + m.montoPPR;
+  if (destino === ''){
+    $('destinoCheck').textContent = 'Este registro anterior no tiene destino guardado; si guardas así, se conserva tal cual.';
+    $('destinoCheck').style.color = 'var(--gray)';
+  } else {
+    var ok = Math.abs(suma - apartado) < 0.02;
+    $('destinoCheck').textContent = 'Destino: ' + etiquetaDestino(destino) +
+      ' · GBM ' + fmtMXN(m.montoGBM) + ' · Fondo DIDI/Nu ' + fmtMXN(m.montoFondoEmergencia) +
+      (m.montoPPR > 0 ? ' · PPR ' + fmtMXN(m.montoPPR) : '') +
+      ' = ' + fmtMXN(suma) + ' de ' + fmtMXN(apartado) + ' apartados' +
+      (ok ? ' ✅' : ' ⚠️ el reparto debe sumar el apartado');
+    $('destinoCheck').style.color = ok ? 'var(--success-dark)' : 'var(--danger)';
+  }
+  actualizarAbonoMetaUI();
+}
+/* --- FIN: destino del apartado --- */
+
+/* --- INICIO: plan de ahorro desde la nómina ---
+   Qué hace: si hay metas activas, pregunta si descontar del
+   apartado para el plan de ahorro, con monto sugerido por
+   nómina editable y tope = apartado de esta nómina. El abono
+   suma a la meta una sola vez (savedAmount + abonos en
+   gfResumenMeta); no toca las bolsas, solo se muestra cuánto
+   queda del apartado tras el abono. */
+function metasActivas(){
+  return DB.estado.metasAhorro.filter(function(meta){
+    return !gfResumenMeta(DB.estado, meta).completada;
+  });
+}
+function poblarPlanAhorroIngreso(abonoExistente){
+  var activas = metasActivas();
+  var caja = $('planAhorroIngresoBox');
+  if (!activas.length && !abonoExistente){ caja.hidden = true; return; }
+  caja.hidden = false;
+  var lista = activas.slice();
+  if (abonoExistente && !lista.some(function(m){ return String(m.id) === String(abonoExistente.metaId); })){
+    var metaAbono = DB.buscar('metasAhorro', abonoExistente.metaId);
+    if (metaAbono) lista.push(metaAbono);
+  }
+  $('ingresoAbonoMetaSelect').innerHTML = lista.map(function(meta){
+    var r = gfResumenMeta(DB.estado, meta);
+    return '<option value="' + esc(meta.id) + '">' + esc(meta.name) +
+      ' (faltan ' + fmtMXN(r.falta) + ')</option>';
+  }).join('');
+  $('ingresoAbonoMetaCheck').checked = !!abonoExistente;
+  if (abonoExistente){
+    $('ingresoAbonoMetaSelect').value = abonoExistente.metaId;
+    $('ingresoAbonoMetaMonto').value = gfNum(abonoExistente.amount).toFixed(2);
+  } else if (lista.length){
+    $('ingresoAbonoMetaSelect').value = lista[0].id;
+    $('ingresoAbonoMetaMonto').value = montoSugeridoAbonoUI().toFixed(2);
+  }
+  actualizarAbonoMetaUI();
+}
+function montoSugeridoAbonoUI(){
+  var meta = DB.buscar('metasAhorro', $('ingresoAbonoMetaSelect').value);
+  if (!meta) return 0;
+  var sugerido = gfMontoSugeridoPorNominaMeta(DB.estado, meta);
+  var apartado = gfNum($('distInversion').value);
+  return Math.max(0, Math.min(sugerido, apartado > 0 ? apartado : sugerido));
+}
+function actualizarAbonoMetaUI(){
+  var caja = $('planAhorroIngresoBox');
+  if (!caja || caja.hidden) return;
+  var activo = $('ingresoAbonoMetaCheck').checked;
+  $('ingresoAbonoMetaFields').hidden = !activo;
+  if (!activo) return;
+  var apartado = gfNum($('distInversion').value);
+  var monto = gfNum($('ingresoAbonoMetaMonto').value);
+  var meta = DB.buscar('metasAhorro', $('ingresoAbonoMetaSelect').value);
+  var sugerido = meta ? gfMontoSugeridoPorNominaMeta(DB.estado, meta) : 0;
+  $('ingresoAbonoMetaNota').textContent =
+    'Sugerido por nómina: ' + fmtMXN(sugerido) +
+    ' · tope: el apartado de esta nómina (' + fmtMXN(apartado) + '). ' +
+    (monto > apartado + 0.005
+      ? '⚠️ El abono supera el apartado: baja el monto.'
+      : 'Tras el abono quedan ' + fmtMXN(apartado - monto) + ' del apartado para su destino.');
+  $('ingresoAbonoMetaNota').style.color =
+    monto > apartado + 0.005 ? 'var(--danger)' : 'var(--gray)';
+}
+/* --- FIN: plan de ahorro desde la nómina --- */
+
 function actualizarPreviewNomina(opciones){
   opciones = opciones || {};
   var categoria = $('incomeCategory').value;
@@ -1303,29 +1915,35 @@ function actualizarPreviewNomina(opciones){
   }
   var distribuye = $('incomeDistribuye').checked;
   $('distFields').style.display = distribuye ? 'block' : 'none';
-  if (!distribuye || opciones.preservarMontos){
-    if (distribuye) verificarDistribucionUI();
+  if (!distribuye){
+    actualizarAbonoMetaUI();
     return;
   }
-  var monto = gfNum($('incomeAmount').value);
-  var d = DB.estado.config.distribucion;
-  $('distBase').value = (monto * d.base / 100).toFixed(2);
-  $('distPersonal').value = (monto * d.personal / 100).toFixed(2);
-  $('distInversion').value = (monto * d.inversion / 100).toFixed(2);
-  $('distPpr').value = (monto * d.ppr / 100).toFixed(2);
-  $('distNuGbm').value = (monto * d.nuGbm / 100).toFixed(2);
+  if (!opciones.preservarMontos){
+    var monto = gfNum($('incomeAmount').value);
+    var d = DB.estado.config.distribucion;
+    $('distBase').value = (monto * d.base / 100).toFixed(2);
+    $('distPersonal').value = (monto * d.personal / 100).toFixed(2);
+    $('distInversion').value = (monto * d.inversion / 100).toFixed(2);
+    /* Reparto por defecto mitad y mitad si elige «Repartido». */
+    var apartado = gfNum($('distInversion').value);
+    var mitad = Math.round(apartado / 2 * 100) / 100;
+    $('distMontoGBM').value = mitad.toFixed(2);
+    $('distMontoFondo').value = (apartado - mitad).toFixed(2);
+    if (!tienePPR()) $('distMontoPPR').value = '0.00';
+  }
   verificarDistribucionUI();
 }
 function verificarDistribucionUI(){
   var monto = gfNum($('incomeAmount').value);
   var suma = gfNum($('distBase').value) + gfNum($('distPersonal').value) + gfNum($('distInversion').value);
-  var sumaInv = gfNum($('distPpr').value) + gfNum($('distNuGbm').value);
   var ok = Math.abs(suma - monto) < 0.02;
   $('distCheck').textContent = 'Base + personales + inversión = ' + fmtMXN(suma) +
     ' de ' + fmtMXN(monto) + (ok ? ' ✅' : ' ⚠️ debe igualar el ingreso') +
-    ' · PPR + Nu/GBM = ' + fmtMXN(sumaInv) + '. Disponible para gastar: ' +
+    '. Disponible para gastar: ' +
     fmtMXN(gfNum($('distBase').value) + gfNum($('distPersonal').value)) + '.';
   $('distCheck').style.color = ok ? 'var(--success-dark)' : 'var(--danger)';
+  actualizarDestinoUI();
 }
 function abrirIngreso(id){
   var t = id ? DB.buscar('transacciones', id) : null;
@@ -1335,25 +1953,40 @@ function abrirIngreso(id){
   $('incomeCategory').value = t ? gfNormalizarCategoriaIngreso(t.category) : '';
   $('incomeDescription').value = t ? t.description : '';
   $('incomeAmount').value = t ? t.amount : '';
-  var existente = t ? DB.estado.presupuesto.find(function(b){
+  var existenteCruda = t ? DB.estado.presupuesto.find(function(b){
     return b.transactionId && String(b.transactionId) === String(t.id);
   }) : null;
+  var existente = existenteCruda ? gfNormalizarPresupuesto(existenteCruda) : null;
   $('incomeDistribuye').checked = existente ? true
     : (t && t.distribuyeBolsas !== null && t.distribuyeBolsas !== undefined)
       ? !!t.distribuyeBolsas
       : (t ? gfDistribuyePorDefecto(t.category) : false);
+  /* Sugerencia alternada, excluyendo este mismo registro. */
+  var sugerencia = gfSugerirDestinoInversion(DB.estado, t ? t.id : null);
+  $('destinoSugerencia').textContent = sugerencia.ultimoDestino
+    ? 'Sugerencia: la vez pasada fue ' + destinoCorto(sugerencia.ultimoDestino) +
+      ', esta quincena toca ' + destinoCorto(sugerencia.destino) + '. Tú decides.'
+    : 'Sugerencia: empieza por ' + destinoCorto(sugerencia.destino) +
+      ' esta quincena; la siguiente tocaría el otro destino. Tú decides.';
+  var abonoExistente = t ? (DB.estado.abonosMeta || []).find(function(a){
+    return a.transactionId && String(a.transactionId) === String(t.id);
+  }) : null;
   if (existente){
-    /* Precarga la distribución ya guardada para no perder un
-       reparto personalizado al editar solo la descripción. */
+    /* Precarga la distribución y el destino ya guardados. */
     $('distBase').value = gfNum(existente.essentials).toFixed(2);
     $('distPersonal').value = gfNum(existente.personal).toFixed(2);
     $('distInversion').value = gfNum(existente.investment).toFixed(2);
-    $('distPpr').value = gfNum(existente.ppr).toFixed(2);
-    $('distNuGbm').value = gfNum(existente.nuGbm).toFixed(2);
+    $('distMontoGBM').value = gfNum(existente.montoGBM).toFixed(2);
+    $('distMontoFondo').value = gfNum(existente.montoFondoEmergencia).toFixed(2);
+    $('distMontoPPR').value = gfNum(existente.montoPPR).toFixed(2);
+    renderOpcionesDestino(existente.destinoInversion, !existente.destinoInversion);
     actualizarPreviewNomina({preservarMontos:true});
   } else {
+    $('distMontoPPR').value = '0.00';
+    renderOpcionesDestino(sugerencia.destino, false);
     actualizarPreviewNomina({});
   }
+  poblarPlanAhorroIngreso(abonoExistente || null);
   abrirModal('incomeModal');
 }
 function guardarIngresoUI(){
@@ -1363,10 +1996,30 @@ function guardarIngresoUI(){
   }
   var categoria = gfNormalizarCategoriaIngreso($('incomeCategory').value);
   var distribuye = $('incomeDistribuye').checked;
+  var apartado = gfNum($('distInversion').value);
+  var destino = montosDestino();
   if (distribuye){
-    var suma = gfNum($('distBase').value) + gfNum($('distPersonal').value) + gfNum($('distInversion').value);
+    var suma = gfNum($('distBase').value) + gfNum($('distPersonal').value) + apartado;
     if (Math.abs(suma - monto) >= 0.02){
       toast('La distribución debe sumar exactamente el ingreso (' + fmtMXN(monto) + ').', 'warning'); return;
+    }
+    if (destino.destino !== ''){
+      var sumaDestino = destino.montoGBM + destino.montoFondoEmergencia + destino.montoPPR;
+      if (Math.abs(sumaDestino - apartado) >= 0.02){
+        toast('El reparto del apartado debe sumar ' + fmtMXN(apartado) + ' (GBM + fondo' +
+          (tienePPR() ? ' + PPR' : '') + ').', 'warning'); return;
+      }
+    }
+  }
+  var quiereAbono = distribuye && !$('planAhorroIngresoBox').hidden &&
+    $('ingresoAbonoMetaCheck').checked;
+  var abonoMonto = gfNum($('ingresoAbonoMetaMonto').value);
+  var abonoMetaId = $('ingresoAbonoMetaSelect').value;
+  if (quiereAbono){
+    if (!abonoMetaId){ toast('Elige la meta del plan de ahorro.', 'warning'); return; }
+    if (abonoMonto <= 0){ toast('Captura el abono a tu meta o apaga el plan de ahorro.', 'warning'); return; }
+    if (abonoMonto > apartado + 0.005){
+      toast('El abono no puede superar el apartado de esta nómina (' + fmtMXN(apartado) + ').', 'warning'); return;
     }
   }
   var id = $('incomeId').value || gfId();
@@ -1378,19 +2031,51 @@ function guardarIngresoUI(){
   var existente = DB.estado.presupuesto.find(function(b){
     return b.transactionId && String(b.transactionId) === String(id);
   });
+  var distribucionId = '';
   if (distribuye){
-    DB.guardarRegistro('presupuesto', gfNormalizarPresupuesto({
-      id: existente ? existente.id : undefined,
+    distribucionId = existente ? existente.id : gfId();
+    var registroDist = {
+      id: distribucionId,
       date:$('incomeDate').value, type:categoria, amount:monto,
       essentials:gfNum($('distBase').value), personal:gfNum($('distPersonal').value),
-      investment:gfNum($('distInversion').value), ppr:gfNum($('distPpr').value),
-      nuGbm:gfNum($('distNuGbm').value), transactionId:id
+      investment:apartado, transactionId:id,
+      destinoInversion:destino.destino
+    };
+    if (destino.destino === '' && existente){
+      /* Histórico sin destino: se conservan ppr/nuGbm tal cual. */
+      registroDist.ppr = gfNum(existente.ppr);
+      registroDist.nuGbm = gfNum(existente.nuGbm);
+    } else {
+      registroDist.montoGBM = destino.montoGBM;
+      registroDist.montoFondoEmergencia = destino.montoFondoEmergencia;
+      registroDist.montoPPR = destino.montoPPR;
+    }
+    DB.guardarRegistro('presupuesto', gfNormalizarPresupuesto(registroDist));
+  } else if (existente){
+    DB.eliminar('presupuesto', existente.id);
+  }
+  /* Abono ligado a esta nómina: crear, actualizar o retirar
+     sin duplicar al editar. */
+  var abonoExistente = (DB.estado.abonosMeta || []).find(function(a){
+    return a.transactionId && String(a.transactionId) === String(id);
+  });
+  if (quiereAbono){
+    DB.guardarRegistro('abonosMeta', gfNormalizarAbonoMeta({
+      id: abonoExistente ? abonoExistente.id : gfId(),
+      metaId: abonoMetaId, amount: abonoMonto,
+      date: $('incomeDate').value, transactionId: id,
+      distribucionId: distribucionId,
+      note: 'Abono desde nómina'
     }));
-    toast(etiquetaCategoria(categoria, 'income') + ' registrado. Inversión apartada: ' +
-      fmtMXN(gfNum($('distInversion').value)) + ' · Disponible: ' +
-      fmtMXN(gfNum($('distBase').value) + gfNum($('distPersonal').value)), 'success');
+  } else if (abonoExistente){
+    DB.eliminar('abonosMeta', abonoExistente.id);
+  }
+  if (distribuye){
+    toast(etiquetaCategoria(categoria, 'income') + ' registrado. Apartado: ' +
+      fmtMXN(apartado) + ' → ' + etiquetaDestino(destino.destino) +
+      ' · Disponible: ' + fmtMXN(gfNum($('distBase').value) + gfNum($('distPersonal').value)) +
+      (quiereAbono ? ' · Abono a meta: ' + fmtMXN(abonoMonto) : ''), 'success');
   } else {
-    if (existente) DB.eliminar('presupuesto', existente.id);
     toast('Ingreso guardado sin distribución en bolsas.', 'success');
   }
   cerrarModal('incomeModal');
@@ -1924,11 +2609,11 @@ function abrirAbonoMeta(id){
 function guardarAbonoMetaUI(){
   var monto = gfNum($('goalPaymentAmount').value);
   if (monto <= 0){ toast('Captura un monto mayor a cero.', 'warning'); return; }
-  DB.guardarRegistro('abonosMeta', {
+  DB.guardarRegistro('abonosMeta', gfNormalizarAbonoMeta({
     id:gfId(), metaId:$('goalPaymentGoalId').value,
     date:$('goalPaymentDate').value || gfHoy(), amount:monto,
     note:$('goalPaymentNote').value
-  });
+  }));
   cerrarModal('goalPaymentModal');
   refrescarTodo();
   toast('Abono registrado.', 'success');
@@ -2044,13 +2729,13 @@ function actualizarAmortizacionUI(){
   }
   var filas = gfTablaAmortizacion(DB.estado, deuda);
   $('amortizationTableBody').innerHTML = filas.length ? filas.map(function(f){
-    return '<tr><td>' + f.numero + '</td><td>' + esc(f.fecha) + '</td>' +
-      '<td class="money">' + fmtMXN(f.saldoAnterior) + '</td>' +
-      '<td class="money">' + fmtMXN(f.pago) + '</td>' +
-      '<td class="money">' + fmtMXN(f.interes) + '</td>' +
-      '<td class="money">' + fmtMXN(f.capital) + '</td>' +
-      '<td class="money">' + fmtMXN(f.saldoRestante) + '</td>' +
-      '<td>' + (f.proyectado ? '<span class="badge badge-inactive">Proyectado</span>' : '<span class="badge badge-active">Pagado</span>') + '</td></tr>';
+    return '<tr>' + celda('No. pago', f.numero) + celda('Fecha', esc(f.fecha)) +
+      celda('Saldo anterior', fmtMXN(f.saldoAnterior), 'money') +
+      celda('Pago', fmtMXN(f.pago), 'money') +
+      celda('Interés', fmtMXN(f.interes), 'money') +
+      celda('Capital', fmtMXN(f.capital), 'money') +
+      celda('Saldo restante', fmtMXN(f.saldoRestante), 'money') +
+      celda('Tipo', f.proyectado ? '<span class="badge badge-inactive">Proyectado</span>' : '<span class="badge badge-active">Pagado</span>') + '</tr>';
   }).join('') : '<tr><td colspan="8" class="empty-state">Saldo en cero o sin pago mensual: nada que amortizar.</td></tr>';
   aplicarPrivacidad();
 }
@@ -2247,6 +2932,13 @@ function generarReporteUI(){
         : '') +
       '<tr><td>Disponible para gastar acumulado (base + personales)</td><td>' + fmtMXN(bolsas.disponibleParaGastar) + '</td></tr>' +
       '<tr><td>Apartado para inversión acumulado</td><td>' + fmtMXN(bolsas.apartadoInversion) + '</td></tr>' +
+      (function(){
+        var liq = gfLiquidez(e);
+        return '<tr><td>Fondo de emergencia (solo DIDI+Nu)</td><td>' + fmtMXN(liq.fondoContado) +
+          ' (DIDI ' + fmtMXN(liq.fondoDidi) + ' + Nu ' + fmtMXN(liq.fondoNu) + ') · meta ' +
+          fmtMXN(liq.metaEmergencia) + ' (' + liq.mesesMeta + ' meses) · faltan ' +
+          fmtMXN(liq.faltaEmergencia) + '</td></tr>';
+      })() +
       '<tr><td>Tarjeta por pagar (corte anterior)</td><td>' + fmtMXN(tarjeta.corteAnterior.porPagar) +
       ' · límite ' + esc(tarjeta.corteAnterior.fechaLimite) + '</td></tr>' +
       '<tr><td>Salud financiera</td><td>' + analisis.healthScore + '/100 (' + esc(analisis.healthStatus) + ')</td></tr>' +
@@ -2301,12 +2993,15 @@ document.addEventListener('click', function(ev){
   }
   else if (accion === 'borrar-transaccion'){
     confirmar('🗑️ Eliminar transacción',
-      '¿Seguro que quieres eliminar este registro? Si tiene una distribución en bolsas ligada, también se elimina. No se puede deshacer.',
+      '¿Seguro que quieres eliminar este registro? Si tiene una distribución en bolsas o un abono a meta ligados, también se eliminan. No se puede deshacer.',
       function(){
         var ligada = DB.estado.presupuesto.find(function(b){
           return b.transactionId && String(b.transactionId) === String(id);
         });
         if (ligada) DB.eliminar('presupuesto', ligada.id);
+        (DB.estado.abonosMeta || []).filter(function(a){
+          return a.transactionId && String(a.transactionId) === String(id);
+        }).forEach(function(a){ DB.eliminar('abonosMeta', a.id); });
         DB.eliminar('transacciones', id);
         refrescarTodo();
         toast('Registro eliminado.', 'danger');
@@ -2351,7 +3046,18 @@ document.addEventListener('click', function(ev){
       toast('Gasto recurrente aplicado: ' + plantilla.name, 'success');
     }
   }
-  else if (accion === 'borrar-distribucion') borrarConConfirmacion('presupuesto', id, 'distribución');
+  else if (accion === 'borrar-distribucion'){
+    confirmar('🗑️ Eliminar distribución',
+      '¿Seguro que quieres eliminar esta distribución? Si tiene un abono a meta ligado, también se elimina. No se puede deshacer.',
+      function(){
+        (DB.estado.abonosMeta || []).filter(function(a){
+          return a.distribucionId && String(a.distribucionId) === String(id);
+        }).forEach(function(a){ DB.eliminar('abonosMeta', a.id); });
+        DB.eliminar('presupuesto', id);
+        refrescarTodo();
+        toast('Registro eliminado.', 'danger');
+      });
+  }
 });
 /* ===== FIN: acciones delegadas ===== */
 
@@ -2432,6 +3138,11 @@ function conectarAccionRapida(){
       else if (accion === 'ingreso') abrirIngreso();
       else if (accion === 'tarjeta') abrirPago(null, true);
       else if (accion === 'precios') abrirPrecios();
+      else if (accion === 'despensa'){
+        activarTab('budget');
+        var tarjeta = $('despensaCard');
+        if (tarjeta) tarjeta.scrollIntoView({behavior:'smooth', block:'start'});
+      }
     });
   });
 }
@@ -2459,6 +3170,7 @@ function conectarEventos(){
   });
   conectarAccionRapida();
   conectarAvisoConexion();
+  conectarDespensa();
   window.addEventListener('resize', programarReflow);
   window.addEventListener('orientationchange', programarReflow);
   document.querySelectorAll('[data-close]').forEach(function(btn){
@@ -2563,9 +3275,21 @@ function conectarEventos(){
   });
   $('incomeAmount').addEventListener('input', function(){ actualizarPreviewNomina({}); });
   $('incomeDistribuye').addEventListener('change', function(){ actualizarPreviewNomina({}); });
-  ['distBase','distPersonal','distInversion','distPpr','distNuGbm'].forEach(function(id){
+  ['distBase','distPersonal','distInversion','distMontoGBM','distMontoFondo','distMontoPPR'].forEach(function(id){
     $(id).addEventListener('input', verificarDistribucionUI);
   });
+  $('destinoOpciones').addEventListener('change', actualizarDestinoUI);
+  $('ingresoAbonoMetaCheck').addEventListener('change', function(){
+    if (this.checked && gfNum($('ingresoAbonoMetaMonto').value) <= 0){
+      $('ingresoAbonoMetaMonto').value = montoSugeridoAbonoUI().toFixed(2);
+    }
+    actualizarAbonoMetaUI();
+  });
+  $('ingresoAbonoMetaSelect').addEventListener('change', function(){
+    $('ingresoAbonoMetaMonto').value = montoSugeridoAbonoUI().toFixed(2);
+    actualizarAbonoMetaUI();
+  });
+  $('ingresoAbonoMetaMonto').addEventListener('input', actualizarAbonoMetaUI);
   $('saveExpenseBtn').addEventListener('click', guardarGastoUI);
   $('expenseCategory').addEventListener('change', function(){
     $('expenseBolsa').value = gfBolsaDeCategoria(this.value);
@@ -2650,16 +3374,20 @@ function conectarEventos(){
   $('generateReportBtn').addEventListener('click', generarReporteUI);
 
   /* Ajustes */
-  ['cfgPctBase','cfgPctPersonal','cfgPctInversion','cfgPctPpr','cfgPctNuGbm'].forEach(function(id){
+  ['cfgPctBase','cfgPctPersonal','cfgPctInversion'].forEach(function(id){
     $(id).addEventListener('input', actualizarNotaDistribucion);
   });
-  /* Volver al estimado: limpia el campo; al guardar ajustes
-     el fondo vuelve a estimarse desde el historial. */
+  $('cfgTienePPR').addEventListener('change', function(){
+    renderCamposPprAjustes();
+    actualizarNotaDistribucion();
+  });
+  /* Volver a contar DIDI+Nu: limpia el ajuste; al guardar, el
+     fondo vuelve a salir de tus inversiones DIDI/Nu. */
   $('cfgSaldoLiquidoEstimadoBtn').addEventListener('click', function(){
     $('cfgSaldoLiquidoReal').value = '';
     $('cfgSaldoLiquidoNota').textContent =
-      'Al guardar ajustes, tu fondo volverá al estimado desde tu historial (sin GBM ni PPR).';
-    toast('Saldo real borrado del campo. Guarda ajustes para volver al estimado.', 'info');
+      'Al guardar ajustes, tu fondo volverá a contar solo tus inversiones DIDI+Nu registradas.';
+    toast('Ajuste borrado del campo. Guarda ajustes para contar tu DIDI+Nu registrado.', 'info');
   });
   $('settingsForm').addEventListener('submit', function(ev){
     ev.preventDefault();
@@ -2682,7 +3410,7 @@ function conectarEventos(){
     } else {
       var saldoRealNuevo = Number(saldoRealTexto);
       if (!isFinite(saldoRealNuevo) || saldoRealNuevo < 0){
-        toast('El saldo real en cuentas líquidas debe ser un monto válido mayor o igual a $0, o déjalo vacío para usar el estimado.', 'warning');
+        toast('El ajuste saldo DIDI+Nu debe ser un monto válido mayor o igual a $0, o déjalo vacío para contar tus inversiones DIDI/Nu.', 'warning');
         return;
       }
       if (DB.estado.config.saldoLiquidoReal !== saldoRealNuevo ||
@@ -2692,10 +3420,14 @@ function conectarEventos(){
       DB.estado.config.saldoLiquidoReal = saldoRealNuevo;
     }
     /* --- FIN: guardar saldo real líquido --- */
+    DB.estado.config.tienePPR = $('cfgTienePPR').checked;
     DB.estado.config.distribucion = {
       base:gfNum($('cfgPctBase').value), personal:gfNum($('cfgPctPersonal').value),
-      inversion:gfNum($('cfgPctInversion').value), ppr:gfNum($('cfgPctPpr').value),
-      nuGbm:gfNum($('cfgPctNuGbm').value)
+      inversion:gfNum($('cfgPctInversion').value),
+      /* Con PPR apagado se conserva el % guardado sin usarlo;
+         encendido manda lo capturado en los campos. */
+      ppr: $('cfgPctPpr') ? gfNum($('cfgPctPpr').value) : gfNum(DB.estado.config.distribucion.ppr),
+      nuGbm: $('cfgPctNuGbm') ? gfNum($('cfgPctNuGbm').value) : gfNum(DB.estado.config.distribucion.nuGbm)
     };
     /* Recalcula el ciclo de los cargos con tarjeta según el nuevo corte */
     DB.estado.transacciones.forEach(function(t){

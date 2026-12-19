@@ -115,6 +115,80 @@ Si ya importaste datos con la versión anterior:
 4. Verifica en la vista previa que las sumas coincidan con tu Google Sheets
    antes de tocar «Importar ahora».
 
+## 🔄 Actualización 2026-12-19 — v7: destino del 20%, fondo DIDI+Nu, despensa y tablas móviles
+
+### 🎯 Destino del apartado en cada nómina (GBM / fondo)
+
+Al registrar una nómina (o tiempo extra, prima dominical o trabajo
+independiente) con la distribución 50/30/20 activada, el modal pregunta
+**«¿A dónde va el apartado de inversión?»** con tarjetas táctiles:
+**📈 GBM largo plazo**, **🛡️ Fondo emergencia DIDI/Nu** o **🔀 Repartido**
+(con montos editables que deben sumar el apartado). La app **sugiere
+alternar**: si la vez pasada fue GBM, esta quincena sugiere fondo, y al
+revés («Sugerencia: la vez pasada fue X, esta quincena toca Y. Tú
+decides.»). Es solo una sugerencia: tú eliges en cada nómina y el destino
+queda guardado en el historial de distribuciones y en el desglose por año
+(columnas «A GBM» y «Al fondo DIDI/Nu»).
+
+### 🏦 PPR opcional (apagado por defecto)
+
+Como hoy **no tienes PPR**, viene apagado: no aparece en el modal de
+nómina, ni en Presupuesto, ni en el historial, ni en el desglose. Si algún
+día tienes uno, enciende **«Tengo PPR» en Ajustes** y todo reaparece,
+incluido el % de PPR. Lo asignado a PPR en registros anteriores no se
+borra: la app lo avisa con una nota.
+
+### 🛟 Fondo de emergencia = solo DIDI + Nu
+
+Tu fondo contado es **únicamente tu dinero en DIDI y Nu** registrados en
+Inversiones. Tu **GBM va a largo plazo y no cuenta**, y otra renta fija
+tampoco. La meta es tu gasto base mensual de referencia por los meses que
+elijas (3 por defecto), y el panel explica en **cuántas quincenas** la
+completas con tu nómina típica: alternando el 20% (una quincena a GBM y
+otra al fondo) o metiéndolo al fondo cada quincena. En Ajustes, el campo
+**«Ajuste saldo DIDI+Nu (opcional)»** sirve solo si tu saldo real de
+DIDI+Nu ya cambió frente a lo registrado; vacío = contar tus inversiones
+DIDI/Nu.
+
+### 🎯 Plan de ahorro desde la nómina
+
+Si tienes una meta activa, el modal de ingreso pregunta **«¿Descontar del
+apartado para tu plan de ahorro?»**: eliges la meta y el abono (sugerido
+por nómina, editable, con tope = el apartado de esa nómina) y la app te
+dice cuánto queda del apartado tras el abono. Al editar la nómina el abono
+se actualiza sin duplicarse; si apagas el interruptor o borras el ingreso,
+el abono ligado se retira.
+
+### 🛒 Mi despensa (en Presupuesto, y botón ＋ → Mi despensa)
+
+Checklist con tu lista de **49 artículos** (el frijol va una vez con
+cantidad 2). La primera vez todo está **sin revisar**: marca **✅ Tengo /
+⚠️ Poco / ❌ Falta** en cada artículo (puedes editar cantidad típica,
+precio de referencia, duración en días y queda %). El panel **«¿Necesito
+gastar $2,000?»** estima tus **días de comida** (o capturas los tuyos y
+esos mandan), arma la **lista de compra** (falta completo + poco a la
+mitad) y te da el **presupuesto ajustado de esta vez** contra tu
+referencia de $2,000: cuánto sobra o falta, y si conviene posponer. Al
+**registrar la compra** seleccionas lo comprado, capturas precios nuevos
+y el total real del ticket si lo tienes; se crea el gasto de despensa y
+los artículos quedan marcados como «tengo». Puedes agregar y quitar
+artículos; todo se guarda al momento en tu dispositivo.
+
+### 📱 Tablas móviles y «Cómo se calcula»
+
+En celular (≤768px) las tablas de transacciones, inversiones, ventas,
+dividendos, deudas, pagos, distribuciones, desglose anual y posiciones se
+ven como **tarjetas etiqueta:valor sin scroll horizontal**, con botones
+grandes; en tablet y computadora se ven como tabla normal. Las tarjetas
+principales traen un **«ℹ️ Cómo se calcula»** plegable con la explicación
+en 1-2 líneas (bolsas, liquidez, desglose por año, tarjeta 22/9,
+distribución 50/30/20, plusvalía, meta y despensa).
+
+Caché `gestor-financiero-v7`. Para aplicar: sube el código nuevo a GitHub
+y recarga con **Ctrl+Shift+R** (en la app instalada llega el aviso de
+nueva versión). **No necesitas reimportar nada**; tus datos guardados se
+recalculan solos y tu despensa se siembra sola la primera vez.
+
 ## 🔄 Actualización 2026-12-19 — periodo de las bolsas 50/30/20
 
 El panel de **Bolsas** comparaba periodos distintos: el «asignado» salía de
@@ -219,7 +293,7 @@ botón flotante ＋ con acciones rápidas, encabezado compacto, sin
 desbordamiento horizontal, gráficas que se reajustan al rotar, modales
 tipo hoja inferior en móvil, iconos maskable con zona segura, atajos del
 manifest, aviso sin conexión y aviso de nueva versión. Caché
-`gestor-financiero-v6`.
+`gestor-financiero-v7`.
 
 Para aplicar: sube el código nuevo a GitHub y recarga con **Ctrl+Shift+R**
 (en la app instalada llega el aviso de nueva versión). **No necesitas
@@ -246,11 +320,14 @@ navegador o reinstalas, **sin respaldo se pierde el historial local**.
   cargado del ciclo, monto a pagar del corte anterior, fecha límite, días
   restantes, alertas y liquidación sin doble conteo. Comprar justo después
   del corte financia ~48 días sin intereses si liquidas el total.
-- **Nómina con inversión apartada:** distribución editable 50/30/20
-  (10% PPR + 10% Nu/GBM) para nómina, tiempo extra, prima dominical y
-  trabajos independientes, con interruptor por registro. El disponible
-  para gastar muestra **solo** base + personales; lo apartado nunca
-  cuenta como gastable.
+- **Nómina con inversión apartada:** distribución editable 50/30/20 para
+  nómina, tiempo extra, prima dominical y trabajos independientes, con
+  interruptor por registro. En cada nómina eliges el destino del apartado
+  (GBM largo plazo, fondo DIDI/Nu o repartido; la app sugiere alternar).
+  PPR solo si enciendes «Tengo PPR» en Ajustes. El disponible para gastar
+  muestra **solo** base + personales; lo apartado nunca cuenta como
+  gastable. Si tienes meta activa, puedes abonar a tu plan de ahorro
+  desde el apartado de la misma nómina.
 - **Desglose por año:** ingresos por tipo, gastos, balance y bolsas por
   año sin borrar años anteriores; el acumulado sigue disponible.
 - **Presupuestos detallados** con tus cifras de referencia editables
@@ -270,11 +347,17 @@ navegador o reinstalas, **sin respaldo se pierde el historial local**.
   promedio, **«Actualizar precios de hoy»** con captura rápida, plusvalía
   por posición y total, dividendos cobrados y próximos estimados,
   composición por clase y por activo, concentración/diversificación.
-- **Liquidez y fondo de emergencia sin GBM/PPR:** desglose honesto
-  (efectivo histórico − tarjeta − GBM de largo plazo − PPR apartado =
-  fondo contado), meses de gastos base cubiertos y meta configurable
-  calculados solo sobre el fondo contado; Nu/DIDI/CETES líquidos sí
-  cuentan. Saldo real en cuentas líquidas opcional en Ajustes.
+- **Liquidez y fondo de emergencia solo DIDI+Nu:** el fondo contado es
+  únicamente tu dinero en DIDI y Nu; GBM va a largo plazo y no cuenta.
+  Meta = gasto base mensual × meses elegidos, con explicación en
+  quincenas de tu nómina típica (alternando el 20% o cada quincena).
+  Ajuste saldo DIDI+Nu opcional en Ajustes.
+- **Mi despensa:** checklist de 49 artículos (tengo/poco/falta), días de
+  comida estimados o manuales, lista de compra y presupuesto ajustado
+  contra tu referencia de $2,000 en vez de gastar parejo; registrar la
+  compra crea el gasto y actualiza precios y estados.
+- **Tablas móviles compactas** sin scroll horizontal y «Cómo se calcula»
+  plegable en las tarjetas principales.
 - Todo botón y modal funcionando: crear/editar/eliminar en transacciones,
   inversiones, deudas, metas, pagos, ventas y dividendos; filtros, búsqueda,
   paginación, modo privacidad, alertas, confirmaciones y toasts.
@@ -297,5 +380,5 @@ navegador o reinstalas, **sin respaldo se pierde el historial local**.
 ## 🔧 Actualizar la app después
 
 Sube los archivos cambiados al repositorio. Si cambiaste CSS/JS, sube el
-número de `VERSION_CACHE` en `sw.js` (ej. `gestor-financiero-v6`) para que
+número de `VERSION_CACHE` en `sw.js` (ej. `gestor-financiero-v7`) para que
 los navegadores tomen la versión nueva sin quedarse con caché vieja.

@@ -11,7 +11,7 @@
 'use strict';
 
 /* ===== INICIO: configuración del caché ===== */
-var VERSION_CACHE = 'gestor-financiero-v6';
+var VERSION_CACHE = 'gestor-financiero-v7';
 var ARCHIVOS_SHELL = [
   './',
   'index.html',

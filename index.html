@@ -109,6 +109,7 @@
             <button id="cardSettingsBtn" class="btn btn-outline" type="button">⚙️ Cambiar días de corte/pago</button>
           </div>
           <div id="cardAlerts" style="margin-top:12px;"></div>
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Lo que compras después del corte entra al siguiente ciclo y se paga el día límite del mes siguiente. Liquidar el total no es un gasto nuevo: los gastos ya se registraron al comprar.</p></details>
         </div>
         <!-- FIN: panel de tarjeta de crédito -->
 
@@ -117,6 +118,7 @@
           <div class="card">
             <h3 class="card-title" id="bolsasTitle">🧺 Bolsas: base, personales e inversión apartada</h3>
             <div id="bolsasPanel"></div>
+            <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Cada ingreso distribuido suma a base, personales e inversión apartada; los gastos restan de su bolsa. Lo apartado no cuenta como dinero para gastar.</p></details>
             <div class="toolbar" style="margin-top:10px;">
               <button id="adjustBolsaBtn" class="btn btn-outline-dark btn-sm" type="button">✏️ Ajuste manual de bolsa</button>
             </div>
@@ -124,6 +126,7 @@
           <div class="card">
             <h3 class="card-title">💧 Liquidez y fondo de emergencia</h3>
             <div id="liquidezPanel"></div>
+            <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Tu fondo de emergencia es solo tu dinero en DIDI + Nu. La meta es tu gasto base mensual de referencia por los meses que elegiste en Ajustes; GBM va a largo plazo y no cuenta.</p></details>
           </div>
         </div>
         <!-- FIN: bolsas y liquidez -->
@@ -139,6 +142,7 @@
           </div>
           <p class="small muted">Elige un año para ver sus bolsas, su balance mensual y su flujo. Nada se borra al cambiar de año: al entrar 2027, el dinero nuevo se desglosa aparte y 2026 queda intacto para revisarlo cuando quieras. «Todos los años» muestra el acumulado.</p>
           <div id="desgloseAnualPanel"></div>
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Cada año suma solo sus entradas y salidas: 2027 no suma lo de 2026. Tu acumulado de todos los años se conserva aparte y no se borra al cambiar de año.</p></details>
         </div>
         <!-- FIN: desglose por año -->
 
@@ -239,7 +243,7 @@
               <select id="txTypeFilter"><option value="all">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option></select></div>
           </div>
           <div class="table-wrap">
-            <table id="transactionsTable">
+            <table id="transactionsTable" class="tabla-compacta">
               <thead><tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Método / Bolsa</th><th>Monto</th><th>Acciones</th></tr></thead>
               <tbody id="transactionsTableBody"></tbody>
             </table>
@@ -259,7 +263,7 @@
           </div>
           <p class="small muted">Aquí entra el seguro del carro: renovación anual cargada a la tarjeta y pago mes con mes.</p>
           <div class="table-wrap">
-            <table id="debtsTable">
+            <table id="debtsTable" class="tabla-compacta">
               <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Monto Original</th><th>Saldo Actual</th><th>Pago Mensual</th><th>Tasa %</th><th>Vence</th><th>Estado</th><th>Acciones</th></tr></thead>
               <tbody id="debtsTableBody"></tbody>
             </table>
@@ -272,7 +276,7 @@
         <div class="card">
           <h3 class="card-title">🧾 Historial de pagos y liquidaciones</h3>
           <div class="table-wrap">
-            <table>
+            <table class="tabla-compacta">
               <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Método</th><th>Monto</th><th>Acciones</th></tr></thead>
               <tbody id="paymentsTableBody"></tbody>
             </table>
@@ -313,7 +317,7 @@
               <select id="invClassFilter"><option value="all">Todas</option><option>ETF</option><option>FIBRA</option><option>Acción</option><option value="Fija">Renta fija</option></select></div>
           </div>
           <div class="table-wrap">
-            <table id="investmentsTable">
+            <table id="investmentsTable" class="tabla-compacta">
               <thead><tr><th>Fecha</th><th>Tipo</th><th>Activo / Clase</th><th>Plataforma</th><th>Monto</th><th>Cantidad</th><th>Precio compra</th><th>Dividendo</th><th>Estado</th><th>Acciones</th></tr></thead>
               <tbody id="investmentsTableBody"></tbody>
             </table>
@@ -324,7 +328,7 @@
         <div class="dashboard-grid">
           <div class="card">
             <h3 class="card-title">💰 Ventas registradas</h3>
-            <div class="table-wrap"><table>
+            <div class="table-wrap"><table class="tabla-compacta">
               <thead><tr><th>Fecha</th><th>Activo</th><th>Precio</th><th>Cantidad</th><th>Ganancia</th><th>Acciones</th></tr></thead>
               <tbody id="salesTableBody"></tbody>
             </table></div>
@@ -332,7 +336,7 @@
           </div>
           <div class="card">
             <h3 class="card-title">💎 Dividendos cobrados</h3>
-            <div class="table-wrap"><table>
+            <div class="table-wrap"><table class="tabla-compacta">
               <thead><tr><th>Fecha</th><th>Activo</th><th>Monto</th><th>Yield</th><th>Frecuencia</th><th>Acciones</th></tr></thead>
               <tbody id="dividendsTableBody"></tbody>
             </table></div>
@@ -366,6 +370,7 @@
             del valor del portafolio para la gráfica de evolución real.
           </p>
           <p class="small" id="lastPriceUpdate">Sin actualización registrada todavía.</p>
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula la plusvalía</summary><p>Plusvalía = valor de hoy (precio actual × títulos) menos lo que te costó, con comisiones. Sin precio de hoy capturado se ve en $0: no es que no haya ganado, es que falta el precio.</p></details>
         </div>
 
         <div class="dashboard-grid">
@@ -383,7 +388,7 @@
         <div class="card">
           <h3 class="card-title">📋 Detalle por posición (costo promedio y plusvalía)</h3>
           <div class="table-wrap">
-            <table>
+            <table class="tabla-compacta">
               <thead><tr><th>Activo</th><th>Clase</th><th>Cantidad</th><th>Costo promedio</th><th>Precio actual</th><th>Valor actual</th><th>Plusvalía $</th><th>Plusvalía %</th><th>Dividendo</th><th>Próximo est.</th></tr></thead>
               <tbody id="positionsTableBody"></tbody>
             </table>
@@ -393,7 +398,7 @@
         <div class="card">
           <h3 class="card-title">📋 Detalle por clase de activo</h3>
           <div class="table-wrap">
-            <table id="portfolioDetailTableInner">
+            <table id="portfolioDetailTableInner" class="tabla-compacta">
               <thead><tr><th>Clase</th><th>Invertido</th><th>Valor Actual</th><th>% Portafolio</th><th>Plusvalía</th><th>Posiciones</th></tr></thead>
               <tbody id="portfolioDetailTableBody"></tbody>
             </table>
@@ -438,16 +443,20 @@
               <div class="budget-item-title">📈 <span id="pctInversionLabel">20</span>% Inversión (apartado)</div>
               <div class="budget-item-amount money" id="budgetInvestment">$0.00</div>
               <div class="budget-item-percentage"><span style="color:var(--success-dark);">✅ No cuenta como dinero para gastar</span></div>
-              <div class="budget-sub-item"><div class="budget-sub-item-title">🏦 PPR</div><div class="budget-sub-item-amount money" id="budgetPPR">$0.00</div></div>
-              <div class="budget-sub-item"><div class="budget-sub-item-title">📊 Nu / GBM</div><div class="budget-sub-item-amount money" id="budgetOtherInvestments">$0.00</div></div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">📈 A GBM (largo plazo)</div><div class="budget-sub-item-amount money" id="budgetGBM">$0.00</div></div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">🛡️ Al fondo DIDI/Nu</div><div class="budget-sub-item-amount money" id="budgetFondo">$0.00</div></div>
+              <!-- INICIO: sub-tarjeta PPR (la crea app.js solo si tienes PPR) -->
+              <div id="budgetPPRItem"></div>
+              <!-- FIN: sub-tarjeta PPR -->
               <div class="budget-sub-item"><div class="budget-sub-item-title">Saldo apartado acumulado</div><div class="budget-sub-item-amount money" id="bolsaInversionSaldo">$0.00</div></div>
             </div>
           </div>
 
-          <div class="ppr-info-box">
-            <div class="ppr-info-title">🏦 Beneficio Fiscal del PPR</div>
-            <p class="small">Al invertir en un Plan Personal de Retiro (PPR), el SAT puede devolverte parte de lo aportado como saldo a favor en tu declaración anual, con límites según tus ingresos y UMAs. Verifica las reglas vigentes antes de aportar.</p>
-          </div>
+          <!-- INICIO: caja beneficio fiscal PPR (app.js solo si tienes PPR) -->
+          <div id="pprInfoBox"></div>
+          <p class="small muted" id="pprHistoricoNota" hidden></p>
+          <!-- FIN: caja beneficio fiscal PPR -->
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula la distribución 50/30/20</summary><p>De cada nómina: 50% gastos base, 30% personales y 20% apartado. El apartado va a GBM o a tu fondo DIDI/Nu según elijas en cada nómina; la app sugiere alternar una quincena y otra.</p></details>
 
           <div class="card" style="box-shadow:none;border:1px solid var(--gray-light);">
             <h3 class="card-title">💡 Consejos de Inversión a Largo Plazo</h3>
@@ -458,12 +467,25 @@
           </div>
 
           <h3 class="card-title" style="margin-top:20px;">🧾 Historial de distribuciones 50/30/20</h3>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Fecha</th><th>Tipo de ingreso</th><th>Monto</th><th>Base</th><th>Personales</th><th>Inversión</th><th>PPR</th><th>Nu/GBM</th><th>Acciones</th></tr></thead>
+          <div class="table-wrap"><table class="tabla-compacta">
+            <thead id="budgetHistoryHead"></thead>
             <tbody id="budgetHistoryBody"></tbody>
           </table></div>
           <div class="pagination" id="budgetHistoryPagination"></div>
         </div>
+        <!-- ======================================================
+             INICIO: Mi despensa (checklist dentro de Presupuesto)
+             Qué hace: marcas qué tienes, qué queda poco y qué
+             falta; la app estima días de comida y cuánto gastar
+             esta vez en vez de los $2,000 parejos. El contenido
+             lo pinta renderDespensa() en app.js.
+             ====================================================== -->
+        <div class="card" id="despensaCard">
+          <h3 class="card-title">🛒 Mi despensa</h3>
+          <div id="despensaPanel"></div>
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>La lista de compra suma lo que falta completo y lo que queda poco a la mitad de su precio. Los días de comida promedian cuánto dura lo que tienes; si capturas tus días a mano, ese número manda.</p></details>
+        </div>
+        <!-- ===== FIN: Mi despensa ===== -->
       </section>
       <!-- ===== FIN: pestaña Presupuesto ===== -->
 
@@ -543,6 +565,7 @@
           <div class="card" style="margin-top:20px;box-shadow:none;border:1px solid var(--gray-light);">
             <h3 class="card-title">📋 Mis Metas de Ahorro</h3>
             <div id="savingsGoalsList"></div>
+            <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Lo que falta para la meta se divide entre los meses que quedan; por nómina es ese mensual entre tus nóminas del mes. Los abonos suman a lo ahorrado una sola vez.</p></details>
           </div>
         </div>
       </section>
@@ -663,26 +686,30 @@
                   </select></div>
                 <div class="form-group"><label for="cfgMesesEmergencia">Meses de fondo de emergencia</label><input type="number" id="cfgMesesEmergencia" min="1" max="12" step="1"></div>
               </div>
-              <!-- INICIO: saldo real líquido para emergencia (opcional) -->
-              <h4 style="margin:12px 0 8px;">🛟 Fondo de emergencia</h4>
+              <!-- INICIO: fondo de emergencia = solo DIDI+Nu (v7) -->
+              <h4 style="margin:12px 0 8px;">🛟 Fondo de emergencia (solo DIDI + Nu)</h4>
               <div class="form-group">
-                <label for="cfgSaldoLiquidoReal">Saldo real en cuentas líquidas (emergencia)</label>
-                <input type="number" id="cfgSaldoLiquidoReal" min="0" step="0.01" placeholder="Vacío = estimado desde tu historial">
-                <small class="text-muted">Opcional. Si capturas un monto, ese manda como fondo contado. No incluyas tu GBM ni tu PPR: van a largo plazo y no cuentan para emergencia. Tu Nu/DIDI/CETES líquidos sí pueden ir aquí.</small>
+                <label for="cfgSaldoLiquidoReal">Ajuste saldo DIDI+Nu (opcional)</label>
+                <input type="number" id="cfgSaldoLiquidoReal" min="0" step="0.01" placeholder="Vacío = contar tus inversiones DIDI/Nu registradas">
+                <small class="text-muted">Opcional. Tu fondo se cuenta solo con tu dinero en DIDI y Nu registrados en Inversiones. Si ese saldo ya cambió, captura aquí el total real de DIDI+Nu y ese manda. No incluyas GBM ni otra renta fija: no cuentan para emergencia.</small>
                 <p class="small muted" id="cfgSaldoLiquidoNota"></p>
-                <button class="btn btn-outline-dark btn-sm" type="button" id="cfgSaldoLiquidoEstimadoBtn">↩️ Volver al estimado</button>
+                <button class="btn btn-outline-dark btn-sm" type="button" id="cfgSaldoLiquidoEstimadoBtn">↩️ Volver a contar DIDI+Nu registrados</button>
               </div>
-              <!-- FIN: saldo real líquido para emergencia -->
+              <!-- FIN: fondo de emergencia DIDI+Nu -->
+              <!-- INICIO: PPR opcional (apagado por defecto) -->
+              <h4 style="margin:12px 0 8px;">🏦 Plan Personal de Retiro</h4>
+              <label class="check-line"><input type="checkbox" id="cfgTienePPR"> Tengo PPR</label>
+              <small class="text-muted">Apagado: la app no te ofrece PPR en ningún lado y el apartado va a GBM o a tu fondo DIDI/Nu. Enciéndelo solo si de verdad tienes un PPR.</small>
+              <!-- FIN: PPR opcional -->
               <h4 style="margin:12px 0 8px;">Distribución de nómina (%)</h4>
               <div class="form-row-3">
                 <div class="form-group"><label for="cfgPctBase">Gastos base</label><input type="number" id="cfgPctBase" min="0" max="100" step="1"></div>
                 <div class="form-group"><label for="cfgPctPersonal">Personales</label><input type="number" id="cfgPctPersonal" min="0" max="100" step="1"></div>
                 <div class="form-group"><label for="cfgPctInversion">Inversión (apartado)</label><input type="number" id="cfgPctInversion" min="0" max="100" step="1"></div>
               </div>
-              <div class="form-row">
-                <div class="form-group"><label for="cfgPctPpr">De la nómina a PPR</label><input type="number" id="cfgPctPpr" min="0" max="100" step="1"></div>
-                <div class="form-group"><label for="cfgPctNuGbm">De la nómina a Nu/GBM</label><input type="number" id="cfgPctNuGbm" min="0" max="100" step="1"></div>
-              </div>
+              <!-- INICIO: % PPR/Nu-GBM (app.js solo si tienes PPR) -->
+              <div id="cfgPprFields"></div>
+              <!-- FIN: % PPR -->
               <p class="small muted" id="cfgDistribucionNota"></p>
               <button class="btn btn-primary" type="submit">💾 Guardar ajustes</button>
             </form>
@@ -831,10 +858,33 @@
               <div class="form-group"><label for="distPersonal">🎯 Personales</label><input type="number" id="distPersonal" step="0.01" min="0"></div>
               <div class="form-group"><label for="distInversion">📈 Inversión apartada</label><input type="number" id="distInversion" step="0.01" min="0"></div>
             </div>
-            <div class="form-row">
-              <div class="form-group"><label for="distPpr">🏦 De inversión: PPR</label><input type="number" id="distPpr" step="0.01" min="0"></div>
-              <div class="form-group"><label for="distNuGbm">📊 De inversión: Nu/GBM</label><input type="number" id="distNuGbm" step="0.01" min="0"></div>
+            <!-- INICIO: destino del apartado (GBM / fondo / PPR / repartido) -->
+            <div id="destinoInversionBox">
+              <h4 style="margin:10px 0 4px;">¿A dónde va el apartado de inversión?</h4>
+              <p class="small muted" id="destinoSugerencia"></p>
+              <div class="destino-opciones" id="destinoOpciones" role="radiogroup" aria-label="Destino del apartado de inversión"></div>
+              <div id="repartoDestinoFields" hidden>
+                <div class="form-row-3">
+                  <div class="form-group"><label for="distMontoGBM">📈 A GBM</label><input type="number" id="distMontoGBM" step="0.01" min="0"></div>
+                  <div class="form-group"><label for="distMontoFondo">🛡️ Al fondo DIDI/Nu</label><input type="number" id="distMontoFondo" step="0.01" min="0"></div>
+                  <div class="form-group" id="distMontoPPRWrap" hidden><label for="distMontoPPR">🏦 A PPR</label><input type="number" id="distMontoPPR" step="0.01" min="0"></div>
+                </div>
+              </div>
+              <p class="small" id="destinoCheck"></p>
             </div>
+            <!-- FIN: destino del apartado -->
+            <!-- INICIO: plan de ahorro desde la nómina (solo con metas) -->
+            <div id="planAhorroIngresoBox" hidden>
+              <label class="check-line"><input type="checkbox" id="ingresoAbonoMetaCheck"> ¿Descontar del apartado para tu plan de ahorro?</label>
+              <div id="ingresoAbonoMetaFields" hidden>
+                <div class="form-row">
+                  <div class="form-group"><label for="ingresoAbonoMetaSelect">Meta</label><select id="ingresoAbonoMetaSelect"></select></div>
+                  <div class="form-group"><label for="ingresoAbonoMetaMonto">Abono de esta nómina (MXN)</label><input type="number" id="ingresoAbonoMetaMonto" step="0.01" min="0"></div>
+                </div>
+                <p class="small" id="ingresoAbonoMetaNota"></p>
+              </div>
+            </div>
+            <!-- FIN: plan de ahorro desde la nómina -->
             <p class="small" id="distCheck"></p>
             </div>
           </div>
@@ -1074,7 +1124,7 @@
       <div class="modal-body">
         <div class="form-group"><label for="amortizationDebtSelect">Seleccionar Deuda</label><select id="amortizationDebtSelect"></select></div>
         <div class="table-wrap">
-          <table id="amortizationTable">
+          <table id="amortizationTable" class="tabla-compacta">
             <thead><tr><th>No. Pago</th><th>Fecha</th><th>Saldo Anterior</th><th>Pago</th><th>Interés</th><th>Capital</th><th>Saldo Restante</th><th>Tipo</th></tr></thead>
             <tbody id="amortizationTableBody"></tbody>
           </table>
@@ -1354,6 +1404,7 @@
           <button class="quick-action" data-quick="ingreso" type="button"><span aria-hidden="true">💰</span> Registrar ingreso</button>
           <button class="quick-action" data-quick="tarjeta" type="button"><span aria-hidden="true">💳</span> Pagar tarjeta</button>
           <button class="quick-action" data-quick="precios" type="button"><span aria-hidden="true">🔄</span> Actualizar precios GBM</button>
+          <button class="quick-action" data-quick="despensa" type="button"><span aria-hidden="true">🛒</span> Mi despensa</button>
         </div>
       </div>
     </div>

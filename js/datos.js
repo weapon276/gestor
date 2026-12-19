@@ -12,7 +12,7 @@
 /* ===== INICIO: constantes generales ===== */
 var GF_CLAVE = 'gestorFinancieroPWA.v2';
 var GF_VERSION_ESQUEMA = 4;
-var GF_COLECCIONES = ['inversiones','transacciones','ventas','dividendos','pagos','deudas','amortizacion','metasAhorro','presupuesto','presupuestoDetallado','plantillasRecurrentes','abonosMeta','ajustesBolsa','historialPortafolio'];
+var GF_COLECCIONES = ['inversiones','transacciones','ventas','dividendos','pagos','deudas','amortizacion','metasAhorro','presupuesto','presupuestoDetallado','plantillasRecurrentes','abonosMeta','ajustesBolsa','historialPortafolio','despensa'];
 /* ===== FIN: constantes generales ===== */
 
 /* ===== INICIO: categorías de ingreso y gasto =====
@@ -149,6 +149,154 @@ var GF_TICKERS = {
 };
 /* ===== FIN: clasificación sugerida de tickers GBM ===== */
 
+/* ===== INICIO: despensa — plantilla de Alan y normalizador =====
+   Qué hace: checklist de despensa editable. La lista que Alan
+   compartió trae el frijol duplicado; aquí va UNA sola vez con
+   cantidadTipica '2'. OJO conteo: la lista enumerada suma
+   $3,561.74 en precios de referencia y contiene 49 artículos
+   únicos (no 48 como se estimó al pedirla); se siembran los 49
+   para no perder ninguno. precioReferencia es el precio de la
+   lista por pieza/presentación (el frijol cuenta una vez en el
+   total de referencia aunque su cantidad típica sea '2').
+   cantidadTipica es TEXTO tal cual (jalapeño '20', tomate
+   verde '10', jitomate '8'…): es la cantidad que Alan suele
+   comprar, no un multiplicador del precio de referencia.
+   duracionDias inicial por categoría: fresco 5-10, proteína
+   15-30, lácteos 15-30, despensa seca 60-90, limpieza/hogar
+   60-90, gustos 30. Todo editable por artículo. */
+var GF_CATEGORIAS_DESPENSA = ['fresco','proteina','lacteos',
+  'despensa_seca','limpieza_hogar','gustos'];
+var GF_DURACION_DESPENSA = {fresco:7, proteina:21, lacteos:21,
+  despensa_seca:75, limpieza_hogar:75, gustos:30};
+var GF_ESTADOS_DESPENSA = ['sin_revisar','tengo','poco','falta'];
+/* [nombre, cantidadTipica, precioReferencia, categoria, duracionDias, nota?] */
+var GF_DESPENSA_PLANTILLA = [
+  ['Chile jalapeño fresco por kilo','20',9.60,'fresco',7],
+  ['Cilantro por pieza','1',11.90,'fresco',5],
+  ['Cebollitas cambray por manojo','1',18,'fresco',7],
+  ['Lechuga romana por pieza','1',24,'fresco',5],
+  ['Set de peines Prichos 12 piezas','1',25,'limpieza_hogar',90],
+  ['Chile poblano por kilo','2',26.70,'fresco',10],
+  ['Refresco Coca Cola 1.25 l','1',27,'gustos',30],
+  ['Harina para hot cakes Gamesa 630 g','1',30,'despensa_seca',90],
+  ['Leche saborizada Santa Clara vainilla 750 ml','1',30,'lacteos',21],
+  ['Leche Santa Clara helado de chocolate 750 ml','1',30,'lacteos',21],
+  ['Chiles jalapeños Great Value enteros 780 g','1',37,'despensa_seca',90],
+  ['Galletas Gamesa Florentinas fresa 332 g','1',39,'gustos',30],
+  ['Aguacate Hass en malla 750 g','1',40,'fresco',7],
+  ['Aceite vegetal Cristal 1 l','1',41,'despensa_seca',90],
+  ['Catsup Heinz 567 g','1',41,'despensa_seca',90],
+  ['Tortillas de harina Tía Rosa 765 g','1',42,'despensa_seca',60],
+  ['Frijol peruano Great Value 900 g','2',42,'despensa_seca',90,
+    'En la lista de Alan venía duplicado; aquí va una vez con cantidad 2. Precio por pieza.'],
+  ['Cebolla blanca en malla 1 kg','1',42,'fresco',10],
+  ['Leche condensada La Lechera 670 g','1',50,'despensa_seca',90],
+  ['Tomate verde sin cáscara por kilo','10',52.50,'fresco',7],
+  ['Jarabe Great Value maple 690 g','1',53,'despensa_seca',90],
+  ['Azúcar morena Zulka 2 kg','1',55,'despensa_seca',90],
+  ['Pan Bimbo blanco 620 g','1',58,'despensa_seca',60],
+  ['Jitomate saladet por kilo','8',61.84,'fresco',7],
+  ['Queso cheddar Great Value 300 g','1',62,'lacteos',30],
+  ['Queso monterrey jack Great Value 300 g','1',62,'lacteos',30],
+  ['Trozos de piña Great Value 800 g','1',63,'despensa_seca',90],
+  ['Sustituto de crema Great Value vainilla 400 g','1',63,'lacteos',21],
+  ['Mantequilla Gloria sin sal 225 g','1',65,'lacteos',30],
+  ['Pan dulce Bimbo Bimbolunch 6 paquetes','1',65,'gustos',30],
+  ['Chorizo para asar Corona 300 g','1',65,'proteina',21],
+  ['Salchicha para asar Kir 800 g','1',69,'proteina',21],
+  ['Jamón de pavo FUD virginia 450 g','1',76,'proteina',15],
+  ['Queso manchego Great Value 400 g','1',76,'lacteos',30],
+  ['Galletas Emperador chocolate 303 g','2',78,'gustos',30],
+  ['Yoghurt Yoplait griego natural 750 g','1',78,'lacteos',21],
+  ['Pollo entero en piezas (2 a 2.3 kg)','1',98.60,'proteina',15],
+  ['Masa de hojaldre por kilo','2',99,'fresco',7],
+  ['Salchicha de pavo San Rafael 1 kg','1',106,'proteina',21],
+  ['Sustituto de crema Great Value 950 g','1',110,'lacteos',21],
+  ['Carne para hamburguesa Sukarne 8 piezas','1',116,'proteina',15],
+  ['Milanesa de pechuga Freskecito 6 piezas','1',119,'proteina',15],
+  ['Helado Aurrera napolitano 3.89 l','1',130,'gustos',30],
+  ['Chuleta de cerdo ahumada por kilo','2',132,'proteina',21],
+  ['Papel higiénico Cottonelle 16 rollos','1',135,'limpieza_hogar',90],
+  ['Café soluble Great Value colombiano 200 g','1',161,'despensa_seca',90],
+  ['Leche Santa Clara deslactosada caja con 6','1',173,'lacteos',30],
+  ['Chambarete de res por kg','2',176,'proteina',15],
+  ['Costilla de cerdo entera por kg','2',297.60,'proteina',21]
+];
+
+/* --- INICIO: gfSlugDespensa — id estable desde el nombre --- */
+function gfSlugDespensa(nombre){
+  var slug = String(nombre || '').trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return 'despensa-' + (slug || 'articulo');
+}
+/* --- FIN: gfSlugDespensa --- */
+
+/* --- INICIO: gfNormalizarDespensaItem — forma única del artículo ---
+   Campos: id (slug estable), nombre, cantidadTipica (texto),
+   precioReferencia, categoria, duracionDias, estado
+   ('sin_revisar'|'tengo'|'poco'|'falta'), quedaPct (null o
+   0-100), ultimoPrecio (null o monto), ultimaCompraFecha
+   (null o YYYY-MM-DD), historialPrecios [{fecha,precio}]
+   acotado a los últimos 24, nota. */
+function gfNormalizarDespensaItem(r){
+  r = r || {};
+  var nombre = String(r.nombre || r.name || '').trim() || 'Artículo';
+  var categoria = GF_CATEGORIAS_DESPENSA.indexOf(r.categoria) >= 0
+    ? r.categoria : 'despensa_seca';
+  var duracion = gfNum(r.duracionDias);
+  var queda = (r.quedaPct === null || r.quedaPct === undefined || r.quedaPct === '')
+    ? null : Math.max(0, Math.min(100, gfNum(r.quedaPct)));
+  var ultimoPrecio = (r.ultimoPrecio === null || r.ultimoPrecio === undefined ||
+      r.ultimoPrecio === '')
+    ? null : Math.max(0, gfNum(r.ultimoPrecio));
+  var historial = (Array.isArray(r.historialPrecios) ? r.historialPrecios : [])
+    .map(function(h){
+      h = h || {};
+      return {fecha: gfFecha(h.fecha), precio: Math.max(0, gfNum(h.precio))};
+    })
+    .filter(function(h){ return h.fecha; })
+    .slice(-24);
+  var cantidad = (r.cantidadTipica !== undefined && r.cantidadTipica !== null &&
+      r.cantidadTipica !== '')
+    ? String(r.cantidadTipica)
+    : (r.cantidad !== undefined && r.cantidad !== null && r.cantidad !== ''
+      ? String(r.cantidad) : '1');
+  return {
+    id: r.id ? String(r.id) : gfSlugDespensa(nombre),
+    nombre: nombre,
+    cantidadTipica: cantidad,
+    precioReferencia: Math.max(0, gfNum(r.precioReferencia)),
+    categoria: categoria,
+    duracionDias: duracion > 0 ? duracion : GF_DURACION_DESPENSA[categoria],
+    estado: GF_ESTADOS_DESPENSA.indexOf(r.estado) >= 0 ? r.estado : 'sin_revisar',
+    quedaPct: queda,
+    ultimoPrecio: ultimoPrecio,
+    ultimaCompraFecha: r.ultimaCompraFecha ? (gfFecha(r.ultimaCompraFecha) || null) : null,
+    historialPrecios: historial,
+    nota: r.nota || ''
+  };
+}
+/* --- FIN: gfNormalizarDespensaItem --- */
+
+/* --- INICIO: gfPlantillaDespensa — copia fresca de la plantilla ---
+   Cada llamada devuelve objetos nuevos (editar la despensa de
+   Alan nunca muta la plantilla). Estado inicial 'sin_revisar'. */
+function gfPlantillaDespensa(){
+  return GF_DESPENSA_PLANTILLA.map(function(fila){
+    return gfNormalizarDespensaItem({
+      nombre: fila[0], cantidadTipica: fila[1],
+      precioReferencia: fila[2], categoria: fila[3],
+      duracionDias: fila[4], nota: fila[5] || '',
+      estado: 'sin_revisar', quedaPct: null,
+      ultimoPrecio: null, ultimaCompraFecha: null,
+      historialPrecios: []
+    });
+  });
+}
+/* --- FIN: gfPlantillaDespensa --- */
+/* ===== FIN: despensa — plantilla de Alan y normalizador ===== */
+
 /* ===== INICIO: gfEstadoVacio — estado inicial sin datos falsos ===== */
 function gfEstadoVacio(){
   return {
@@ -158,16 +306,35 @@ function gfEstadoVacio(){
     presupuesto:[], presupuestoDetallado:[],
     plantillasRecurrentes:[], abonosMeta:[], ajustesBolsa:[],
     historialPortafolio:[],
+    /* Despensa: estado nuevo nace con la plantilla editable de
+       Alan ya sembrada (ver gfPlantillaDespensa). */
+    despensa: gfPlantillaDespensa(),
     precios:{},
     config:{
       corteDia:22, pagoDia:9,
-      distribucion:{base:50, personal:30, inversion:20, ppr:10, nuGbm:10},
+      /* PPR OPCIONAL (v7): Alan actualmente NO tiene PPR.
+         tienePPR=false manda en la UI: no se ofrece ni se
+         reparte PPR aunque una config vieja conserve ppr:10.
+         El ppr histórico de distribuciones pasadas NO se borra.
+         distribucion por defecto ya no reparte 10/10: ppr:0 y
+         nuGbm:20 quedan solo como compatibilidad de campos
+         viejos; el destino real del 20% se elige por nómina
+         (destinoInversion en cada distribución). */
+      tienePPR:false,
+      distribucion:{base:50, personal:30, inversion:20, ppr:0, nuGbm:20},
+      /* Despensa (v7): referencia editable y días de comida
+         manuales opcionales (null = usar el cálculo). */
+      presupuestoDespensa:2000,
+      diasComidaManual:null,
+      /* true una vez sembrada la plantilla: si Alan borra
+         artículos NO deben resucitar en cada carga. */
+      despensaSembrada:true,
       frecuenciaNomina:'quincenal',
       mesesEmergencia:3,
-      /* Saldo real opcional en cuentas líquidas para emergencia.
-         null = usar el estimado del historial. Si Alan captura
-         un monto (incluido $0), ese monto manda como fondo
-         contado y se guarda la fecha de captura. */
+      /* Ajuste manual opcional del fondo DIDI+Nu (v7: la UI lo
+         reetiqueta así). null = contar las inversiones DIDI/Nu
+         reales. Si Alan captura un monto (incluido $0), ese
+         monto manda como fondo contado y se guarda la fecha. */
       saldoLiquidoReal:null,
       saldoLiquidoRealFecha:null,
       presupuestos:{},
@@ -326,12 +493,38 @@ function gfMigrarEstado(datos){
     if (Array.isArray(datos[c])) base[c] = datos[c];
   });
   if (datos.precios && typeof datos.precios === 'object') base.precios = datos.precios;
+  /* Banderas crudas ANTES de fusionar config: el estado vacío ya
+     trae tienePPR=false/despensaSembrada=true y no deben tapar
+     lo que (no) traigan los datos viejos. */
+  var tienePPRRaw = !!(datos.config &&
+    (datos.config.tienePPR === true || datos.config.tienePPR === 'true'));
+  var despensaSembradaRaw = !!(datos.config &&
+    (datos.config.despensaSembrada === true ||
+     datos.config.despensaSembrada === 'true'));
   if (datos.config && typeof datos.config === 'object'){
     base.config = Object.assign(base.config, datos.config);
+    /* Config vieja con ppr:10/nuGbm:10 se CONSERVA en datos
+       (no se reescribe el historial), pero tienePPR=false
+       manda en la UI. Solo un config nuevo sin esos campos
+       recibe el defecto ppr:0/nuGbm:20. */
     base.config.distribucion = Object.assign(
-      {base:50,personal:30,inversion:20,ppr:10,nuGbm:10},
+      {base:50,personal:30,inversion:20,ppr:0,nuGbm:20},
       datos.config.distribucion || {});
     if (!base.config.presupuestos) base.config.presupuestos = {};
+    /* Migración segura PPR opcional: sin campo => false; solo
+       true si viene true/'true' explícito. */
+    base.config.tienePPR = tienePPRRaw;
+    /* Despensa: referencia y días manuales con valores sanos. */
+    var presDesp = base.config.presupuestoDespensa;
+    base.config.presupuestoDespensa =
+      (presDesp !== null && presDesp !== undefined && presDesp !== '' &&
+       isFinite(Number(presDesp)) && Number(presDesp) >= 0)
+        ? Number(presDesp) : 2000;
+    var diasMan = base.config.diasComidaManual;
+    base.config.diasComidaManual =
+      (diasMan !== null && diasMan !== undefined && diasMan !== '' &&
+       isFinite(Number(diasMan)) && Number(diasMan) > 0)
+        ? Number(diasMan) : null;
     /* Migración segura del saldo líquido real: datos viejos sin
        el campo quedan en null (estimado). Solo se conserva un
        monto numérico >= 0; cualquier otro valor vuelve a null
@@ -384,6 +577,18 @@ function gfMigrarEstado(datos){
   });
   base.deudas = base.deudas.map(gfNormalizarDeuda);
   base.metasAhorro = base.metasAhorro.map(gfNormalizarMeta);
+  base.abonosMeta = (base.abonosMeta || []).map(gfNormalizarAbonoMeta);
+  /* --- INICIO: siembra única de la plantilla de despensa ---
+     Solo se siembra si NUNCA se sembró (sin bandera) y la
+     colección viene ausente/vacía (estado viejo). Si Alan ya
+     borró artículos, despensaSembrada=true impide que
+     resuciten. Si ya hay artículos, la bandera queda true. */
+  base.despensa = (base.despensa || []).map(gfNormalizarDespensaItem);
+  if (!despensaSembradaRaw && base.despensa.length === 0){
+    base.despensa = gfPlantillaDespensa();
+  }
+  base.config.despensaSembrada = true;
+  /* --- FIN: siembra única de la plantilla de despensa --- */
   return base;
 }
 /* ===== FIN: gfMigrarEstado ===== */
@@ -537,7 +742,102 @@ function gfNormalizarVenta(r){ r=r||{}; return {id:r.id?String(r.id):gfId(), inv
 function gfNormalizarDividendo(r){ r=r||{}; return {id:r.id?String(r.id):gfId(), investmentId:String(r.investmentId||''), dividendDate:gfFecha(r.dividendDate)||gfHoy(), dividendAmount:gfNum(r.dividendAmount), yieldPercentage:gfNum(r.yieldPercentage), frequency:r.frequency||''}; }
 function gfNormalizarPago(r){ r=r||{}; return {id:r.id?String(r.id):gfId(), date:gfFecha(r.date)||gfHoy(), paymentType:r.paymentType||'otros', description:r.description||'', amount:Math.abs(gfNum(r.amount)), paymentMethod:r.paymentMethod||'', kind:r.kind||'', cardCycle:r.cardCycle||'', debtId:r.debtId?String(r.debtId):''}; }
 function gfNormalizarAmortizacion(r){ r=r||{}; return {id:r.id?String(r.id):gfId(), debtId:String(r.debtId||''), paymentNumber:gfNum(r.paymentNumber), paymentDate:gfFecha(r.paymentDate)||gfHoy(), previousBalance:gfNum(r.previousBalance), paymentMade:gfNum(r.paymentMade), interestPaid:gfNum(r.interestPaid), principalPaid:gfNum(r.principalPaid), remainingBalance:gfNum(r.remainingBalance)}; }
-function gfNormalizarPresupuesto(r){ r=r||{}; return {id:r.id?String(r.id):gfId(), date:gfFecha(r.date)||gfHoy(), type:gfNormalizarCategoriaIngreso(r.type||'salario'), amount:gfNum(r.amount), essentials:gfNum(r.essentials), personal:gfNum(r.personal), investment:gfNum(r.investment), ppr:gfNum(r.ppr), nuGbm:gfNum(r.nuGbm), transactionId:r.transactionId?String(r.transactionId):''}; }
+/* ===== INICIO: gfNormalizarPresupuesto — distribución con destino del 20% =====
+   Qué hace: forma única de una distribución de nómina (bolsas).
+   Campos viejos (compatibilidad, no se pierden): id, date, type,
+   amount, essentials, personal, investment, ppr, nuGbm,
+   transactionId.
+   Campos nuevos v7 — destino del apartado de inversión (20%):
+   - destinoInversion: 'gbm' | 'fondo_emergencia' | 'ppr' |
+     'repartido' | '' ('' = histórico sin destino conocido; NO
+     se inventa un destino para registros viejos).
+   - montoGBM, montoFondoEmergencia, montoPPR: cuánto del
+     apartado fue a cada destino en esa nómina.
+   Reglas de compatibilidad:
+   - Si vienen montos nuevos, los campos viejos se derivan:
+     ppr = montoPPR y nuGbm = montoGBM + montoFondoEmergencia
+     (nuGbm histórico agrupaba Nu+GBM; el fondo va a DIDI/Nu).
+   - Si solo viene destinoInversion sin montos, se deriva del
+     campo viejo que corresponda (gbm/fondo_emergencia toman
+     nuGbm; ppr toma ppr). Excepción honesta para no perder
+     dinero en papel: destino 'repartido'/'ppr' sin montos
+     nuevos conserva nuGbm viejo tal cual (no se conoce el
+     reparto), así montoGBM+montoFondoEmergencia puede no
+     igualar nuGbm solo en ese caso parcial.
+   - Si solo vienen ppr/nuGbm viejos (CSV de Sheets, datos
+     históricos): destinoInversion='', montoPPR=ppr y
+     montoGBM=montoFondoEmergencia=0, porque no se sabe si el
+     nuGbm histórico fue a GBM o a Nu/DIDI. */
+var GF_DESTINOS_INVERSION = ['gbm','fondo_emergencia','ppr','repartido'];
+function gfNormalizarPresupuesto(r){
+  r = r || {};
+  var destino = GF_DESTINOS_INVERSION.indexOf(r.destinoInversion) >= 0
+    ? r.destinoInversion : '';
+  function presente(v){ return v !== undefined && v !== null && v !== ''; }
+  var hayMontos = presente(r.montoGBM) || presente(r.montoFondoEmergencia) ||
+    presente(r.montoPPR);
+  var pprViejo = gfNum(r.ppr), nuGbmViejo = gfNum(r.nuGbm);
+  var montoGBM = 0, montoFondoEmergencia = 0, montoPPR = 0;
+  var ppr = pprViejo, nuGbm = nuGbmViejo;
+  if (hayMontos){
+    montoGBM = presente(r.montoGBM) ? gfNum(r.montoGBM) : 0;
+    montoFondoEmergencia = presente(r.montoFondoEmergencia)
+      ? gfNum(r.montoFondoEmergencia) : 0;
+    montoPPR = presente(r.montoPPR) ? gfNum(r.montoPPR) : pprViejo;
+    ppr = montoPPR;
+    nuGbm = montoGBM + montoFondoEmergencia;
+  } else if (destino){
+    montoPPR = pprViejo;
+    if (destino === 'gbm') montoGBM = nuGbmViejo;
+    else if (destino === 'fondo_emergencia') montoFondoEmergencia = nuGbmViejo;
+    if (destino === 'gbm' || destino === 'fondo_emergencia'){
+      nuGbm = montoGBM + montoFondoEmergencia;
+    }
+    /* 'repartido'/'ppr' sin montos: nuGbm viejo se conserva. */
+  } else {
+    montoPPR = pprViejo;
+  }
+  return {
+    id: r.id ? String(r.id) : gfId(),
+    date: gfFecha(r.date) || gfHoy(),
+    type: gfNormalizarCategoriaIngreso(r.type || 'salario'),
+    amount: gfNum(r.amount),
+    essentials: gfNum(r.essentials),
+    personal: gfNum(r.personal),
+    investment: gfNum(r.investment),
+    ppr: ppr,
+    nuGbm: nuGbm,
+    destinoInversion: destino,
+    montoGBM: montoGBM,
+    montoFondoEmergencia: montoFondoEmergencia,
+    montoPPR: montoPPR,
+    transactionId: r.transactionId ? String(r.transactionId) : ''
+  };
+}
+/* ===== FIN: gfNormalizarPresupuesto ===== */
+
+/* ===== INICIO: gfNormalizarAbonoMeta — abono ligado a una meta =====
+   Qué hace: forma única del abono a meta. La UI actual guarda
+   {id, metaId, date, amount, note}; v7 suma la liga opcional a
+   la nómina que lo originó: transactionId (ingreso) y
+   distribucionId (distribución de bolsas), '' si no aplica.
+   amount se conserva tal cual (sin abs) para no reescribir un
+   posible abono de corrección histórico. */
+function gfNormalizarAbonoMeta(r){
+  r = r || {};
+  return {
+    id: r.id ? String(r.id) : gfId(),
+    metaId: r.metaId ? String(r.metaId) : '',
+    amount: gfNum(r.amount),
+    date: gfFecha(r.date) || gfHoy(),
+    transactionId: r.transactionId ? String(r.transactionId) : '',
+    distribucionId: r.distribucionId ? String(r.distribucionId) : '',
+    note: r.note || ''
+  };
+}
+/* ===== FIN: gfNormalizarAbonoMeta ===== */
+
+
 function gfNormalizarPresupuestoDetallado(r){ r=r||{}; return {id:r.id?String(r.id):gfId(), date:gfFecha(r.date)||gfHoy(), category:r.category||'', subcategory:r.subcategory||'', budget:gfNum(r.budget), spent:gfNum(r.spent), available:gfNum(r.available), percentageUsed:gfNum(r.percentageUsed), people:gfNum(r.people)||1, notes:r.notes||''}; }
 var GF_NORMALIZADORES = {
   inversiones: gfNormalizarInversion,
@@ -549,7 +849,9 @@ var GF_NORMALIZADORES = {
   amortizacion: gfNormalizarAmortizacion,
   metasAhorro: gfNormalizarMeta,
   presupuesto: gfNormalizarPresupuesto,
-  presupuestoDetallado: gfNormalizarPresupuestoDetallado
+  presupuestoDetallado: gfNormalizarPresupuestoDetallado,
+  abonosMeta: gfNormalizarAbonoMeta,
+  despensa: gfNormalizarDespensaItem
 };
 /* ===== FIN: normalizadores del resto de colecciones ===== */
 
@@ -619,6 +921,10 @@ function gfResumenImportacion(datos, presentes){
       sumas[c] = [{etiqueta:'Monto objetivo total', valor:suma(lista, 'targetAmount')}];
     } else if (c === 'amortizacion'){
       sumas[c] = [{etiqueta:'Pagos realizados', valor:suma(lista, 'paymentMade')}];
+    } else if (c === 'abonosMeta'){
+      sumas[c] = [{etiqueta:'Abonos a metas', valor:suma(lista, 'amount')}];
+    } else if (c === 'despensa'){
+      sumas[c] = [{etiqueta:'Precios de referencia', valor:suma(lista, 'precioReferencia')}];
     } else if (c === 'presupuestoDetallado'){
       sumas[c] = [
         {etiqueta:'Presupuesto', valor:suma(lista, 'budget')},
@@ -658,7 +964,7 @@ function gfValidarImportacion(obj){
     duplicados[c] = limpios.duplicadosExactos + limpios.idsRepetidos;
     conteos[c] = datos[c].length;
   });
-  ['plantillasRecurrentes','abonosMeta','ajustesBolsa','historialPortafolio'].forEach(function(c){
+  ['plantillasRecurrentes','ajustesBolsa','historialPortafolio'].forEach(function(c){
     datos[c] = Array.isArray(obj[c]) ? obj[c] : [];
     conteos[c] = datos[c].length;
     if (Array.isArray(obj[c])){ presentes.push(c); alguna = true; }

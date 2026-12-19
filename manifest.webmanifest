@@ -1,0 +1,44 @@
+{
+  "name": "Dashboard Financiero Avanzado",
+  "short_name": "Finanzas",
+  "description": "Gestor financiero privado: contabilidad, tarjeta, presupuesto 50-30-20, metas, deudas e inversiones GBM. Tus datos quedan en tu dispositivo.",
+  "id": "./",
+  "lang": "es-MX",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "categories": ["finance", "productivity"],
+  "background_color": "#f5f7fa",
+  "theme_color": "#4361ee",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Contabilidad",
+      "short_name": "Contabilidad",
+      "description": "Ingresos, gastos, tarjeta y bolsas",
+      "url": "./?tab=accounting",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Inversiones",
+      "short_name": "Inversiones",
+      "description": "Posiciones GBM, ventas y dividendos",
+      "url": "./?tab=investments",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Portafolio",
+      "short_name": "Portafolio",
+      "description": "Plusvalía y composición del portafolio",
+      "url": "./?tab=portfolio",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

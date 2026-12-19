@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<!-- ============================================================
+     INICIO: index.html — Gestor Financiero PWA (GitHub Pages)
+     Qué hace: conserva la interfaz del Dashboard original de Alan
+     (pestañas Inversiones / Portafolio / Contabilidad /
+     Presupuesto 50-30-20 / Plan de Ahorro / Reportes, tarjetas,
+     tablas, modales y gráficas Highcharts) y suma tarjeta de
+     crédito 22/9, bolsas con inversión apartada, presupuestos
+     detallados, recurrentes, liquidez, importación desde Google
+     Sheets y respaldo. Todo con rutas relativas para funcionar
+     en subruta tipo usuario.github.io/repositorio/.
+     Los datos viven SOLO en el navegador (localStorage).
+     ============================================================ -->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Dashboard de Inversiones y Contabilidad</title>
+  <meta name="description" content="Gestor financiero privado: contabilidad, tarjeta, presupuesto 50-30-20, metas, deudas e inversiones GBM. Tus datos quedan en tu dispositivo.">
+  <meta name="theme-color" content="#4361ee">
+  <!-- INICIO: metas PWA para Android e iPhone (instalable, pantalla completa) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Finanzas">
+  <!-- FIN: metas PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css">
+  <script src="https://code.highcharts.com/highcharts.js"></script>
+  <script src="https://code.highcharts.com/modules/exporting.js"></script>
+  <script src="https://code.highcharts.com/modules/export-data.js"></script>
+</head>
+<body>
+  <!-- ===== INICIO: encabezado ===== -->
+  <header>
+    <div class="container header-content">
+      <div>
+        <h1>💰 Dashboard Financiero Avanzado</h1>
+        <div class="header-sub">Gestor privado · tus datos quedan solo en este dispositivo</div>
+      </div>
+      <div class="header-actions">
+        <button id="togglePrivacyBtn" class="btn btn-outline" type="button" aria-label="Mostrar u ocultar valores" title="Mostrar/Ocultar valores">👁️ <span class="header-btn-label">Valores</span></button>
+        <button id="openImportBtn" class="btn btn-outline" type="button" aria-label="Importar datos" title="Importar datos">📥 <span class="header-btn-label">Importar</span></button>
+        <button id="openDataBtn" class="btn btn-outline" type="button" aria-label="Respaldo y datos" title="Respaldo y datos">💾 <span class="header-btn-label">Respaldo</span></button>
+        <button id="installBtn" class="btn btn-outline" type="button" style="display:none;" aria-label="Instalar app" title="Instalar app">📲 <span class="header-btn-label">Instalar</span></button>
+      </div>
+    </div>
+  </header>
+  <!-- ===== FIN: encabezado ===== -->
+
+  <!-- ===== INICIO: avisos PWA (sin conexión / nueva versión) ===== -->
+  <div id="offlineBanner" class="pwa-banner" role="status" hidden>📴 Sin conexión — tus datos están en este dispositivo y la app sigue funcionando.</div>
+  <div id="updateBanner" class="pwa-banner pwa-banner-update" role="status" hidden>
+    <span>✨ Hay una nueva versión de la app.</span>
+    <button id="updateReloadBtn" class="btn btn-primary btn-sm" type="button">Recargar</button>
+    <button id="updateDismissBtn" class="btn btn-outline-dark btn-sm" type="button">Ahora no</button>
+  </div>
+  <!-- ===== FIN: avisos PWA ===== -->
+
+  <div class="container">
+    <div id="loadingIndicator" class="loading">Cargando datos...</div>
+
+    <div id="mainContent" style="display:none;">
+      <!-- ===== INICIO: pestañas (las originales + Ajustes) ===== -->
+      <nav class="tabs" aria-label="Secciones">
+        <button class="tab" data-tab="accounting" type="button">💳 Contabilidad</button>
+        <button class="tab" data-tab="investments" type="button">📈 Inversiones</button>
+        <button class="tab" data-tab="portfolio" type="button">📊 Portafolio</button>
+        <button class="tab" data-tab="budget" type="button">📊 Presupuesto 50-30-20</button>
+        <button class="tab" data-tab="savings" type="button">🎯 Plan de Ahorro</button>
+        <button class="tab" data-tab="reports" type="button">📊 Reportes &amp; Análisis</button>
+        <button class="tab" data-tab="settings" type="button">⚙️ Ajustes</button>
+      </nav>
+      <!-- ===== FIN: pestañas ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Contabilidad (primera parte)
+           ====================================================== -->
+      <section id="accounting" class="tab-content">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label" id="totalIncomeLabel">💰 Ingresos Totales</div><div class="kpi-value positive money" id="totalIncome">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label" id="totalExpensesLabel">💸 Gastos Totales</div><div class="kpi-value negative money" id="totalExpenses">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label" id="variableExpensesLabel">🎭 Gastos Variables</div><div class="kpi-value negative money" id="variableExpenses">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">💳 Deuda Total</div><div class="kpi-value negative money" id="totalDebt">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">💵 Disponible para gastar</div><div class="kpi-value positive money" id="availableCash">$0.00</div><div class="kpi-note">Acumulado base + personales (sin lo apartado)</div></div>
+          <div class="kpi"><div class="kpi-label" id="netBalanceLabel">⚖️ Balance Neto</div><div class="kpi-value money" id="netBalance">$0.00</div></div>
+        </div>
+
+        <!-- INICIO: panel de tarjeta de crédito (corte 22 / pago 9) -->
+        <div class="card-cycle">
+          <h3 style="margin-bottom:6px;">💳 Tu tarjeta de crédito: corte día <span id="cardCutLabel">22</span> · pago día <span id="cardPayLabel">9</span></h3>
+          <p class="small" style="opacity:.92;margin-bottom:14px;">
+            Así te financias sin intereses: todo lo que compras después del corte entra al siguiente ciclo.
+            Si compras justo después del corte, tienes hasta ~<strong id="cardFinanceDays">48</strong> días para pagar.
+            La clave es <strong>liquidar el total</strong> antes de la fecha límite; el pago de la tarjeta
+            no se cuenta como gasto nuevo (los gastos ya se registraron al comprar).
+          </p>
+          <div class="kpi-grid" style="margin-bottom:8px;">
+            <div class="kpi"><div class="kpi-label">Periodo en curso</div><div class="kpi-value" id="cardCurrentPeriod" style="font-size:1rem;">—</div><div class="kpi-note" id="cardCurrentNote"></div></div>
+            <div class="kpi"><div class="kpi-label">Cargado en este ciclo</div><div class="kpi-value money" id="cardCurrentTotal">$0.00</div><div class="kpi-note" id="cardCurrentCharges"></div></div>
+            <div class="kpi"><div class="kpi-label">A pagar del corte anterior</div><div class="kpi-value money" id="cardPreviousDue">$0.00</div><div class="kpi-note" id="cardPreviousNote"></div></div>
+            <div class="kpi"><div class="kpi-label">Fecha límite de pago</div><div class="kpi-value" id="cardDueDate" style="font-size:1.15rem;">—</div><div class="kpi-note" id="cardDueNote"></div></div>
+          </div>
+          <div class="toolbar">
+            <button id="payCardBtn" class="btn btn-warning" type="button">💳 Registrar pago de tarjeta (liquidar)</button>
+            <button id="cardSettingsBtn" class="btn btn-outline" type="button">⚙️ Cambiar días de corte/pago</button>
+          </div>
+          <div id="cardAlerts" style="margin-top:12px;"></div>
+        </div>
+        <!-- FIN: panel de tarjeta de crédito -->
+
+        <!-- INICIO: bolsas 50/30/20 y liquidez -->
+        <div class="dashboard-grid">
+          <div class="card">
+            <h3 class="card-title" id="bolsasTitle">🧺 Bolsas: base, personales e inversión apartada</h3>
+            <div id="bolsasPanel"></div>
+            <div class="toolbar" style="margin-top:10px;">
+              <button id="adjustBolsaBtn" class="btn btn-outline-dark btn-sm" type="button">✏️ Ajuste manual de bolsa</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">💧 Liquidez y fondo de emergencia</h3>
+            <div id="liquidezPanel"></div>
+          </div>
+        </div>
+        <!-- FIN: bolsas y liquidez -->
+
+        <!-- INICIO: desglose por año (2026 queda consultable en 2027) -->
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>📅 Desglose por año</span>
+            <div class="form-group" style="margin:0;">
+              <label for="yearSelector">Ver año:</label>
+              <select id="yearSelector"></select>
+            </div>
+          </div>
+          <p class="small muted">Elige un año para ver sus bolsas, su balance mensual y su flujo. Nada se borra al cambiar de año: al entrar 2027, el dinero nuevo se desglosa aparte y 2026 queda intacto para revisarlo cuando quieras. «Todos los años» muestra el acumulado.</p>
+          <div id="desgloseAnualPanel"></div>
+        </div>
+        <!-- FIN: desglose por año -->
+
+        <!-- INICIO: consejos según comportamiento (resumen) -->
+        <div class="card">
+          <h3 class="card-title">💡 Consejos según tu comportamiento</h3>
+          <div id="consejosResumen"></div>
+        </div>
+        <!-- FIN: consejos -->
+
+        <!-- INICIO: déficit / superávit del mes -->
+        <div class="card">
+          <h3 class="card-title">📉 Déficit / Superávit del Mes</h3>
+          <div class="month-selector-container">
+            <div>
+              <label for="monthSelector">Seleccionar Mes:</label>
+              <select id="monthSelector"></select>
+            </div>
+            <div id="previousMonthBalanceContainer"></div>
+          </div>
+          <div class="dashboard-grid">
+            <div style="text-align:center;padding:20px;">
+              <div style="font-size:2.6rem;font-weight:700;" class="money" id="monthlyDeficitValue">$0.00</div>
+              <div style="color:var(--gray);" id="monthlyDeficitLabel">Balance Mensual</div>
+              <div id="monthlyDeficitStatus" style="margin-top:10px;"></div>
+              <div style="margin-top:5px;font-size:.85rem;color:var(--gray);" id="monthlyDeficitMonth"></div>
+            </div>
+            <div>
+              <div class="monthly-breakdown">
+                <div class="monthly-item"><div class="monthly-item-label">Ingresos del Mes</div><div class="monthly-item-value positive money" id="monthlyIncome">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Gastos del Mes</div><div class="monthly-item-value negative money" id="monthlyExpenses">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Gastos Esenciales</div><div class="monthly-item-value money" id="monthlyEssential">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Gastos Prescindibles</div><div class="monthly-item-value money" id="monthlyDiscretionary">$0.00</div></div>
+              </div>
+              <div id="deficitAdvice" style="margin-top:15px;"></div>
+            </div>
+          </div>
+        </div>
+        <!-- FIN: déficit / superávit -->
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <h3 class="card-title">🥧 Distribución de Gastos</h3>
+            <div class="filters">
+              <div class="form-group">
+                <label for="expenseChartMonthSelector">Filtrar por mes:</label>
+                <select id="expenseChartMonthSelector"><option value="all">Todos los meses</option></select>
+              </div>
+            </div>
+            <div class="chart-container-large" id="expensesDistributionChart"></div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">📈 Flujo Mensual</h3>
+            <div class="chart-container-large" id="monthlyFlowChart"></div>
+          </div>
+        </div>
+
+        <!-- INICIO: presupuestos detallados del mes -->
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>🎯 Presupuestos detallados del mes</span>
+            <button id="editBudgetsBtn" class="btn btn-primary btn-sm" type="button">✏️ Editar presupuestos</button>
+          </div>
+          <p class="small muted">Tus cifras de referencia (renta, despensa, creatina, snacks, hormiga, seguro, internet, gas y luz) como límites editables. Actívalos en «Editar presupuestos»; no son movimientos precargados.</p>
+          <div id="budgetsPanel"></div>
+        </div>
+        <!-- FIN: presupuestos detallados -->
+
+        <!-- INICIO: gastos recurrentes -->
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>🔁 Gastos recurrentes (renta, internet, gas, luz, seguro…)</span>
+            <div class="toolbar">
+              <button id="applyRecurrentsBtn" class="btn btn-success btn-sm" type="button">✅ Aplicar los de este mes</button>
+              <button id="addRecurrentBtn" class="btn btn-primary btn-sm" type="button">+ Nueva plantilla</button>
+            </div>
+          </div>
+          <div id="recurrentsPanel"></div>
+        </div>
+        <!-- FIN: gastos recurrentes -->
+
+        <!-- INICIO: registro de transacciones -->
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>📝 Registro de Transacciones</span>
+            <div class="toolbar">
+              <button id="addIncomeBtn" class="btn btn-success" type="button">+ Ingreso</button>
+              <button id="addExpenseBtn" class="btn btn-danger" type="button">+ Gasto</button>
+              <button id="addPaymentBtn" class="btn btn-warning" type="button">💳 Pago</button>
+              <button id="addDebtBtn" class="btn btn-primary" type="button">🏦 Registrar Deuda</button>
+            </div>
+          </div>
+          <div class="filters">
+            <div class="form-group"><label for="txSearch">🔎 Buscar</label><input type="search" id="txSearch" placeholder="Descripción, categoría…"></div>
+            <div class="form-group"><label for="txMonthFilter">Mes</label><select id="txMonthFilter"><option value="all">Todos</option></select></div>
+            <div class="form-group"><label for="txCategoryFilter">Categoría</label><select id="txCategoryFilter"><option value="all">Todas</option></select></div>
+            <div class="form-group"><label for="txTypeFilter">Tipo</label>
+              <select id="txTypeFilter"><option value="all">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option></select></div>
+          </div>
+          <div class="table-wrap">
+            <table id="transactionsTable">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Método / Bolsa</th><th>Monto</th><th>Acciones</th></tr></thead>
+              <tbody id="transactionsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="transactionsPagination"></div>
+        </div>
+        <!-- FIN: registro de transacciones -->
+
+        <!-- INICIO: control de deudas -->
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>🏦 Control de Deudas y compromisos</span>
+            <div class="toolbar">
+              <button id="addCarInsuranceBtn" class="btn btn-warning btn-sm" type="button">🚗 Seguro del carro (anual)</button>
+              <button id="viewAmortizationBtn" class="btn btn-primary btn-sm" type="button">📊 Ver Amortización</button>
+            </div>
+          </div>
+          <p class="small muted">Aquí entra el seguro del carro: renovación anual cargada a la tarjeta y pago mes con mes.</p>
+          <div class="table-wrap">
+            <table id="debtsTable">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Monto Original</th><th>Saldo Actual</th><th>Pago Mensual</th><th>Tasa %</th><th>Vence</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="debtsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="debtsPagination"></div>
+        </div>
+        <!-- FIN: control de deudas -->
+
+        <!-- INICIO: historial de pagos -->
+        <div class="card">
+          <h3 class="card-title">🧾 Historial de pagos y liquidaciones</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Método</th><th>Monto</th><th>Acciones</th></tr></thead>
+              <tbody id="paymentsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="paymentsPagination"></div>
+        </div>
+        <!-- FIN: historial de pagos -->
+      </section>
+      <!-- ===== FIN: pestaña Contabilidad ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Inversiones
+           ====================================================== -->
+      <section id="investments" class="tab-content">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Total Invertido</div><div class="kpi-value money" id="totalInvested">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">Ganancias Brutas</div><div class="kpi-value positive money" id="grossEarnings">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">ISR Retenido</div><div class="kpi-value negative money" id="taxWithheld">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">Ganancias Netas</div><div class="kpi-value positive money" id="netEarnings">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">Dividendos Recibidos</div><div class="kpi-value positive money" id="totalDividends">$0.00</div></div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="card"><h3 class="card-title">📊 Distribución de Inversiones</h3><div class="chart-container" id="investmentDistributionChart"></div></div>
+          <div class="card"><h3 class="card-title">📈 Rendimiento por Tipo</h3><div class="chart-container" id="performanceByTypeChart"></div><p class="small muted" id="performanceByTypeNote" style="margin-top:8px;">ℹ️ Plusvalía % por clase (ETF / FIBRA / Acción / Renta fija). Si aún no capturas precios de hoy, la plusvalía GBM se ve en 0.</p></div>
+        </div>
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>📋 Historial de Inversiones</span>
+            <div class="toolbar">
+              <button id="addInvestmentBtn" class="btn btn-primary" type="button">+ Nueva Inversión</button>
+              <button id="sellStockBtn" class="btn btn-warning" type="button">💰 Venta</button>
+              <button id="addDividendBtn" class="btn btn-success" type="button">💎 Dividendos</button>
+            </div>
+          </div>
+          <div class="filters">
+            <div class="form-group"><label for="invSearch">🔎 Buscar ticker / tipo</label><input type="search" id="invSearch" placeholder="FMTY14, CETES…"></div>
+            <div class="form-group"><label for="invClassFilter">Clase de activo</label>
+              <select id="invClassFilter"><option value="all">Todas</option><option>ETF</option><option>FIBRA</option><option>Acción</option><option value="Fija">Renta fija</option></select></div>
+          </div>
+          <div class="table-wrap">
+            <table id="investmentsTable">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Activo / Clase</th><th>Plataforma</th><th>Monto</th><th>Cantidad</th><th>Precio compra</th><th>Dividendo</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="investmentsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="investmentsPagination"></div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <h3 class="card-title">💰 Ventas registradas</h3>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Fecha</th><th>Activo</th><th>Precio</th><th>Cantidad</th><th>Ganancia</th><th>Acciones</th></tr></thead>
+              <tbody id="salesTableBody"></tbody>
+            </table></div>
+            <div class="pagination" id="salesPagination"></div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">💎 Dividendos cobrados</h3>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Fecha</th><th>Activo</th><th>Monto</th><th>Yield</th><th>Frecuencia</th><th>Acciones</th></tr></thead>
+              <tbody id="dividendsTableBody"></tbody>
+            </table></div>
+            <div class="pagination" id="dividendsPagination"></div>
+          </div>
+        </div>
+      </section>
+      <!-- ===== FIN: pestaña Inversiones ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Portafolio
+           ====================================================== -->
+      <section id="portfolio" class="tab-content">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">💰 Valor Actual Portafolio</div><div class="kpi-value positive money" id="portfolioValue">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">📈 Plusvalía Total</div><div class="kpi-value money" id="portfolioReturn">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">📊 Rendimiento %</div><div class="kpi-value" id="portfolioReturnPct">0%</div></div>
+          <div class="kpi"><div class="kpi-label">🎯 ROI Global (con dividendos)</div><div class="kpi-value" id="portfolioROI">0%</div></div>
+          <div class="kpi"><div class="kpi-label">🔄 Diversificación</div><div class="kpi-value" id="diversificationScore">0/100</div></div>
+          <div class="kpi"><div class="kpi-label">💎 Dividendos/año estimados</div><div class="kpi-value money" id="portfolioDivYear">$0.00</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>🔄 Actualizar precios de hoy</span>
+            <button id="updatePricesBtn" class="btn btn-primary" type="button">✏️ Capturar precios de hoy</button>
+          </div>
+          <p class="small muted">
+            Una vez al día captura el precio actual de cada posición (GBM no ofrece una API pública gratuita
+            confiable sin claves, por eso es manual). Al guardar se registra la fecha/hora y una foto diaria
+            del valor del portafolio para la gráfica de evolución real.
+          </p>
+          <p class="small" id="lastPriceUpdate">Sin actualización registrada todavía.</p>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card"><h3 class="card-title">📊 Composición por clase (ETF / FIBRA / Acción / Renta fija)</h3><div class="chart-container" id="portfolioCompositionChart"></div></div>
+          <div class="card"><h3 class="card-title">📈 Evolución del Portafolio</h3><div class="chart-container" id="portfolioEvolutionChart"></div></div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="card"><h3 class="card-title">🥧 Composición por activo</h3><div class="chart-container" id="portfolioAssetChart"></div></div>
+          <div class="card">
+            <h3 class="card-title">🔍 Análisis de Concentración</h3>
+            <div id="concentrationAnalysis"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">📋 Detalle por posición (costo promedio y plusvalía)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Activo</th><th>Clase</th><th>Cantidad</th><th>Costo promedio</th><th>Precio actual</th><th>Valor actual</th><th>Plusvalía $</th><th>Plusvalía %</th><th>Dividendo</th><th>Próximo est.</th></tr></thead>
+              <tbody id="positionsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">📋 Detalle por clase de activo</h3>
+          <div class="table-wrap">
+            <table id="portfolioDetailTableInner">
+              <thead><tr><th>Clase</th><th>Invertido</th><th>Valor Actual</th><th>% Portafolio</th><th>Plusvalía</th><th>Posiciones</th></tr></thead>
+              <tbody id="portfolioDetailTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <!-- ===== FIN: pestaña Portafolio ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Presupuesto 50-30-20
+           ====================================================== -->
+      <section id="budget" class="tab-content">
+        <div class="card">
+          <h3 class="card-title">📊 Regla 50-30-20: Distribución Inteligente de Ingresos</h3>
+          <p class="muted" style="margin-bottom:15px;">
+            Al registrar una nómina se distribuye automáticamente. La parte de inversión queda
+            <strong style="color:var(--primary);">apartada</strong>: el dinero disponible para gastar
+            muestra solo gastos base + personales. Puedes editar los porcentajes en Ajustes.
+          </p>
+          <div id="budgetRuleContainer">
+            <div class="budget-rule-container">
+              <h4 class="budget-rule-title">📋 Último Salario Registrado</h4>
+              <div id="lastSalaryInfo" style="text-align:center;padding:20px;"></div>
+            </div>
+          </div>
+          <div class="budget-breakdown" id="budgetBreakdown">
+            <div class="budget-item essentials">
+              <div class="budget-item-title">🏠 <span id="pctBaseLabel">50</span>% Gastos Base</div>
+              <div class="budget-item-amount money" id="budgetEssentials">$0.00</div>
+              <div class="budget-item-percentage">Renta, servicios, despensa, transporte</div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">Saldo de la bolsa base</div><div class="budget-sub-item-amount money" id="bolsaBaseSaldo">$0.00</div></div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">🍽️ Despensa sugerida</div><div class="budget-sub-item-amount money" id="budgetPantry">$0.00</div></div>
+            </div>
+            <div class="budget-item personal">
+              <div class="budget-item-title">🎯 <span id="pctPersonalLabel">30</span>% Gastos Personales</div>
+              <div class="budget-item-amount money" id="budgetPersonal">$0.00</div>
+              <div class="budget-item-percentage">Snacks, gustos, entretenimiento</div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">Saldo de la bolsa personal</div><div class="budget-sub-item-amount money" id="bolsaPersonalSaldo">$0.00</div></div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">💡 Disponible base + personales</div><div class="budget-sub-item-amount money" id="budgetPersonalAvailable">$0.00</div></div>
+            </div>
+            <div class="budget-item investment">
+              <div class="budget-item-title">📈 <span id="pctInversionLabel">20</span>% Inversión (apartado)</div>
+              <div class="budget-item-amount money" id="budgetInvestment">$0.00</div>
+              <div class="budget-item-percentage"><span style="color:var(--success-dark);">✅ No cuenta como dinero para gastar</span></div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">🏦 PPR</div><div class="budget-sub-item-amount money" id="budgetPPR">$0.00</div></div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">📊 Nu / GBM</div><div class="budget-sub-item-amount money" id="budgetOtherInvestments">$0.00</div></div>
+              <div class="budget-sub-item"><div class="budget-sub-item-title">Saldo apartado acumulado</div><div class="budget-sub-item-amount money" id="bolsaInversionSaldo">$0.00</div></div>
+            </div>
+          </div>
+
+          <div class="ppr-info-box">
+            <div class="ppr-info-title">🏦 Beneficio Fiscal del PPR</div>
+            <p class="small">Al invertir en un Plan Personal de Retiro (PPR), el SAT puede devolverte parte de lo aportado como saldo a favor en tu declaración anual, con límites según tus ingresos y UMAs. Verifica las reglas vigentes antes de aportar.</p>
+          </div>
+
+          <div class="card" style="box-shadow:none;border:1px solid var(--gray-light);">
+            <h3 class="card-title">💡 Consejos de Inversión a Largo Plazo</h3>
+            <div class="investment-advice-item"><strong>📊 Diversificación:</strong> reparte entre ETF, FIBRAs, acciones y renta fija; revisa la composición en Portafolio.</div>
+            <div class="investment-advice-item"><strong>⏰ Interés compuesto:</strong> constancia mensual y reinversión de dividendos pesan más que atinarle al precio.</div>
+            <div class="investment-advice-item"><strong>🛡️ Fondo de emergencia:</strong> asegura 3-6 meses de gastos base en algo líquido antes de arriesgar más.</div>
+            <div class="investment-advice-item"><strong>📈 DCA:</strong> invierte la misma cantidad cada nómina; promedias costo y reduces el riesgo de entrar caro.</div>
+          </div>
+
+          <h3 class="card-title" style="margin-top:20px;">🧾 Historial de distribuciones 50/30/20</h3>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Fecha</th><th>Tipo de ingreso</th><th>Monto</th><th>Base</th><th>Personales</th><th>Inversión</th><th>PPR</th><th>Nu/GBM</th><th>Acciones</th></tr></thead>
+            <tbody id="budgetHistoryBody"></tbody>
+          </table></div>
+          <div class="pagination" id="budgetHistoryPagination"></div>
+        </div>
+      </section>
+      <!-- ===== FIN: pestaña Presupuesto ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Plan de Ahorro / Metas
+           ====================================================== -->
+      <section id="savings" class="tab-content">
+        <div class="card">
+          <h3 class="card-title">🎯 Plan de Ahorro Detallado para Metas</h3>
+          <p class="muted" style="margin-bottom:20px;">Define una meta y crea un plan realista que ajuste tu presupuesto. El reparto base/personal dice de qué bolsa sale el ahorro (ej. carro: parte trabajo/base y parte personal).</p>
+          <div class="form-row">
+            <div class="form-group"><label for="goalName">🏠 Nombre de la Meta</label><input type="text" id="goalName" placeholder="Ej: Reparar el carro"></div>
+            <div class="form-group"><label for="goalAmount">💰 Costo Total Estimado (MXN)</label><input type="number" id="goalAmount" step="0.01" min="0" placeholder="Ej: 20000"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="goalYears">📅 Plazo Deseado (años)</label><input type="number" id="goalYears" min="0.1" max="30" step="0.5" placeholder="Ej: 1"></div>
+            <div class="form-group"><label for="goalMonthlyIncome">💵 Ingreso Mensual Actual</label><input type="number" id="goalMonthlyIncome" step="0.01" min="0" placeholder="Ej: 15000"><small class="text-muted">Tu salario mensual neto</small></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="goalMonthlySavings">💵 Ahorro Mensual Disponible Actual</label><input type="number" id="goalMonthlySavings" step="0.01" min="0" placeholder="Ej: 2000"></div>
+            <div class="form-group">
+              <label for="goalPeople">👥 Número de Personas en el Hogar</label>
+              <div class="people-input-container">
+                <button type="button" class="btn btn-sm btn-outline-dark" id="peopleMinusBtn">-</button>
+                <input type="number" id="goalPeople" min="1" max="10" value="1" readonly>
+                <button type="button" class="btn btn-sm btn-outline-dark" id="peoplePlusBtn">+</button>
+              </div>
+              <small class="text-muted">Para calcular presupuesto de despensa</small>
+            </div>
+          </div>
+          <div class="toolbar">
+            <button id="calculateGoalBtn" class="btn btn-primary" type="button">📊 Calcular Plan de Ahorro Detallado</button>
+            <button id="goalTemplateBtn" class="btn btn-outline-dark" type="button">🚗 Plantilla: reparar carro $20,000 en 12 meses</button>
+            <button id="addGoalBtn" class="btn btn-success" type="button">+ Nueva meta</button>
+          </div>
+
+          <div id="goalResults" style="display:none;">
+            <div class="savings-plan-card">
+              <div class="savings-plan-title">📋 Plan para: <span id="goalResultName"></span></div>
+              <div class="monthly-breakdown">
+                <div class="monthly-item"><div class="monthly-item-label">Costo Total</div><div class="monthly-item-value money" id="goalResultTotal">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Ahorro Necesario / mes</div><div class="monthly-item-value money" id="goalResultMonthly">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Ahorro Actual</div><div class="monthly-item-value money" id="goalResultCurrentSavings">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Diferencia</div><div class="monthly-item-value money" id="goalResultGap">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Meses Requeridos</div><div class="monthly-item-value" id="goalResultMonths">0</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Años Requeridos</div><div class="monthly-item-value" id="goalResultYears">0</div></div>
+              </div>
+              <div class="savings-progress"><div class="savings-progress-bar" id="goalProgressBar" style="width:0%;"></div></div>
+              <div style="text-align:center;font-size:.9rem;color:var(--gray);" id="goalProgressText">0% completado</div>
+              <div id="goalFeasibility" style="margin-top:15px;"></div>
+              <div class="toolbar" style="margin-top:12px;">
+                <button id="saveCalculatedGoalBtn" class="btn btn-success" type="button">💾 Guardar esta meta</button>
+              </div>
+            </div>
+            <div id="pantryBudgetSection" class="pantry-budget-card" style="display:none;">
+              <div class="pantry-budget-title">🍽️ Presupuesto de Despensa Sugerido</div>
+              <p class="small muted">Basado en tu presupuesto ajustado para <span id="pantryPeopleCount">1</span> persona(s):</p>
+              <div class="pantry-breakdown">
+                <div class="pantry-item"><div class="pantry-item-label">Despensa Total</div><div class="pantry-item-value money" id="pantryTotal">$0.00</div></div>
+                <div class="pantry-item"><div class="pantry-item-label">Por Persona</div><div class="pantry-item-value money" id="pantryPerPerson">$0.00</div></div>
+                <div class="pantry-item"><div class="pantry-item-label">Semanal</div><div class="pantry-item-value money" id="pantryWeekly">$0.00</div></div>
+                <div class="pantry-item"><div class="pantry-item-label">Diario</div><div class="pantry-item-value money" id="pantryDaily">$0.00</div></div>
+              </div>
+              <div class="pantry-breakdown">
+                <div class="pantry-item"><div class="pantry-item-label">Económico</div><div class="pantry-item-value money" id="pantryEconomy">$0.00</div></div>
+                <div class="pantry-item"><div class="pantry-item-label">Base</div><div class="pantry-item-value money" id="pantryBase">$0.00</div></div>
+                <div class="pantry-item"><div class="pantry-item-label">Cómodo</div><div class="pantry-item-value money" id="pantryComfortable">$0.00</div></div>
+              </div>
+            </div>
+            <div id="adjustmentPlanSection" class="adjustment-plan-card" style="display:none;">
+              <div class="adjustment-plan-title">📋 Plan de Ajuste de Presupuesto</div>
+              <div id="adjustmentPlanContent"></div>
+            </div>
+            <div id="goalAdvice" style="margin-top:15px;"></div>
+          </div>
+
+          <div class="card" style="margin-top:20px;box-shadow:none;border:1px solid var(--gray-light);">
+            <h3 class="card-title">📋 Mis Metas de Ahorro</h3>
+            <div id="savingsGoalsList"></div>
+          </div>
+        </div>
+      </section>
+      <!-- ===== FIN: pestaña Plan de Ahorro ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Reportes & Análisis
+           ====================================================== -->
+      <section id="reports" class="tab-content">
+        <div class="dashboard-grid">
+          <div class="card">
+            <h3 class="card-title">📄 Generar Reportes PDF</h3>
+            <div class="form-group">
+              <label for="reportType">Tipo de Reporte</label>
+              <select id="reportType">
+                <option value="investment">📈 Reporte de Inversiones</option>
+                <option value="accounting">💳 Reporte de Contabilidad</option>
+                <option value="performance">🎯 Reporte de Rendimiento</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="reportPeriod">Periodo</label>
+              <select id="reportPeriod">
+                <option value="weekly">📅 Semanal</option>
+                <option value="monthly" selected>🗓️ Mensual</option>
+                <option value="annual" id="reportAnnualOption">📆 Año seleccionado en el desglose</option>
+                <option value="custom">🎯 Personalizado</option>
+              </select>
+            </div>
+            <div id="customDateRange" class="form-group" style="display:none;">
+              <label>Rango de Fechas</label>
+              <div class="form-row">
+                <input type="date" id="startDate"><input type="date" id="endDate">
+              </div>
+            </div>
+            <button id="generateReportBtn" class="btn btn-primary" type="button">📄 Generar Reporte PDF</button>
+            <p class="small muted" style="margin-top:8px;">Se abre la vista de impresión: elige «Guardar como PDF». Todo se genera en tu dispositivo.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title">🚨 Alertas Financieras</h3>
+            <div id="financialAlerts"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">💡 Consejos según tu comportamiento (completo)</h3>
+          <div id="consejosCompletos"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title card-title-flex">
+            <span>📊 Análisis Financiero Completo (ROI, Déficit, Eficiencia)</span>
+            <div class="form-group" style="margin:0;">
+              <label for="reportYearSelector">Año:</label>
+              <select id="reportYearSelector"></select>
+            </div>
+          </div>
+          <p class="small muted" id="reportYearNote">Análisis del año elegido en el desglose (sincronizado con Contabilidad).</p>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">📈 ROI Inversiones</div><div class="kpi-value" id="analysisROI">0%</div></div>
+            <div class="kpi"><div class="kpi-label">📊 Ratio Eficiencia</div><div class="kpi-value" id="analysisEfficiency">0%</div></div>
+            <div class="kpi"><div class="kpi-label">💵 Tasa de Ahorro</div><div class="kpi-value" id="analysisSavingsRate">0%</div></div>
+            <div class="kpi"><div class="kpi-label">📉 Meses con Déficit</div><div class="kpi-value" id="analysisDeficitMonths">0</div></div>
+            <div class="kpi"><div class="kpi-label">📊 Volatilidad Mensual</div><div class="kpi-value money" id="analysisVolatility">$0.00</div></div>
+            <div class="kpi"><div class="kpi-label">❤️ Salud Financiera</div><div class="kpi-value" id="analysisHealthScore">0/100</div></div>
+          </div>
+          <div id="analysisIncomeByType" style="margin-top:15px;"></div>
+          <div id="analysisRecommendations" style="margin-top:15px;"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">🔍 ¿Dónde Puedo Reducir Mis Gastos?</h3>
+          <div id="expenseReductionAnalysis"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">📊 Análisis Financiero Avanzado</h3>
+          <div class="dashboard-grid">
+            <div class="chart-container-large" id="financialAnalysisChart"></div>
+            <div>
+              <h4>💡 Insights Financieros</h4>
+              <div id="financialInsights"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">🎯 Dashboard de Supervivencia</h3>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">💰 Mínimo Semanal</div><div class="kpi-value money" id="weeklyMinimum">$0.00</div></div>
+            <div class="kpi"><div class="kpi-label">📊 Flujo Esta Semana</div><div class="kpi-value money" id="thisWeekFlow">$0.00</div></div>
+            <div class="kpi"><div class="kpi-label">⏰ Días Restantes del Mes</div><div class="kpi-value" id="daysRemaining">0</div></div>
+            <div class="kpi"><div class="kpi-label">🎯 Estado Financiero</div><div class="kpi-value" id="financialStatus" style="font-size:1.1rem;">Evaluando...</div></div>
+          </div>
+          <div id="survivalAnalysis"></div>
+        </div>
+      </section>
+      <!-- ===== FIN: pestaña Reportes ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Ajustes
+           ====================================================== -->
+      <section id="settings" class="tab-content">
+        <div class="dashboard-grid">
+          <div class="card">
+            <h3 class="card-title">💳 Tarjeta y nómina</h3>
+            <form id="settingsForm">
+              <div class="form-row">
+                <div class="form-group"><label for="cfgCorteDia">Día de corte</label><input type="number" id="cfgCorteDia" min="1" max="31"></div>
+                <div class="form-group"><label for="cfgPagoDia">Día límite de pago (mes siguiente)</label><input type="number" id="cfgPagoDia" min="1" max="31"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="cfgFrecuenciaNomina">Frecuencia de nómina</label>
+                  <select id="cfgFrecuenciaNomina">
+                    <option value="semanal">Semanal</option>
+                    <option value="quincenal">Quincenal</option>
+                    <option value="mensual">Mensual</option>
+                  </select></div>
+                <div class="form-group"><label for="cfgMesesEmergencia">Meses de fondo de emergencia</label><input type="number" id="cfgMesesEmergencia" min="1" max="12" step="1"></div>
+              </div>
+              <!-- INICIO: saldo real líquido para emergencia (opcional) -->
+              <h4 style="margin:12px 0 8px;">🛟 Fondo de emergencia</h4>
+              <div class="form-group">
+                <label for="cfgSaldoLiquidoReal">Saldo real en cuentas líquidas (emergencia)</label>
+                <input type="number" id="cfgSaldoLiquidoReal" min="0" step="0.01" placeholder="Vacío = estimado desde tu historial">
+                <small class="text-muted">Opcional. Si capturas un monto, ese manda como fondo contado. No incluyas tu GBM ni tu PPR: van a largo plazo y no cuentan para emergencia. Tu Nu/DIDI/CETES líquidos sí pueden ir aquí.</small>
+                <p class="small muted" id="cfgSaldoLiquidoNota"></p>
+                <button class="btn btn-outline-dark btn-sm" type="button" id="cfgSaldoLiquidoEstimadoBtn">↩️ Volver al estimado</button>
+              </div>
+              <!-- FIN: saldo real líquido para emergencia -->
+              <h4 style="margin:12px 0 8px;">Distribución de nómina (%)</h4>
+              <div class="form-row-3">
+                <div class="form-group"><label for="cfgPctBase">Gastos base</label><input type="number" id="cfgPctBase" min="0" max="100" step="1"></div>
+                <div class="form-group"><label for="cfgPctPersonal">Personales</label><input type="number" id="cfgPctPersonal" min="0" max="100" step="1"></div>
+                <div class="form-group"><label for="cfgPctInversion">Inversión (apartado)</label><input type="number" id="cfgPctInversion" min="0" max="100" step="1"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="cfgPctPpr">De la nómina a PPR</label><input type="number" id="cfgPctPpr" min="0" max="100" step="1"></div>
+                <div class="form-group"><label for="cfgPctNuGbm">De la nómina a Nu/GBM</label><input type="number" id="cfgPctNuGbm" min="0" max="100" step="1"></div>
+              </div>
+              <p class="small muted" id="cfgDistribucionNota"></p>
+              <button class="btn btn-primary" type="submit">💾 Guardar ajustes</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3 class="card-title">🔐 Privacidad y datos</h3>
+            <p class="small">GitHub Pages solo publica el <strong>código</strong> de la app. Tus movimientos, inversiones y metas se guardan en el <strong>localStorage de tu navegador</strong> y no se suben a ningún servidor.</p>
+            <ul class="small" style="margin:10px 0 10px 18px;">
+              <li>Si cambias de celular o borras datos del navegador, necesitas tu respaldo JSON.</li>
+              <li>Exporta un respaldo completo seguido (botón «Respaldo y datos»).</li>
+              <li>Highcharts se carga por CDN; sin red, la app sigue funcionando sin gráficas.</li>
+            </ul>
+            <div class="toolbar">
+              <button id="settingsImportBtn" class="btn btn-primary" type="button">📥 Importar desde Google Sheets</button>
+              <button id="settingsDataBtn" class="btn btn-outline-dark" type="button">💾 Respaldo y datos</button>
+            </div>
+            <div id="dataSummary" style="margin-top:14px;"></div>
+          </div>
+        </div>
+      </section>
+      <!-- ===== FIN: pestaña Ajustes ===== -->
+    </div>
+  </div>
+
+  <!-- ============================================================
+       INICIO: modales
+       ============================================================ -->
+
+  <!-- INICIO: modal inversión -->
+  <div id="investmentModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="investmentModalTitle">📈 Nueva Inversión</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="investmentForm">
+          <input type="hidden" id="investmentId">
+          <div class="form-row">
+            <div class="form-group"><label for="investmentDate">Fecha de Inversión</label><input type="date" id="investmentDate" required></div>
+            <div class="form-group"><label for="investmentType">Tipo de Inversión</label>
+              <select id="investmentType" required>
+                <option value="">Seleccionar...</option>
+                <option value="gbm">GBM - ETF / FIBRA / Acción</option>
+                <option value="cetes">CETES</option>
+                <option value="bonos">Bonos</option>
+                <option value="bondes">Bondes</option>
+                <option value="udibonos">Udibonos</option>
+                <option value="bonddia">Bonddia</option>
+                <option value="nu">Nu</option>
+                <option value="ppr">PPR</option>
+                <option value="DIDI">DIDI</option>
+                <option value="fija">Renta fija / otra</option>
+              </select></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="investmentPlatform">Plataforma</label>
+              <select id="investmentPlatform" required>
+                <option value="">Seleccionar...</option>
+                <option value="gbm">GBM</option><option value="directo">Directo</option>
+                <option value="nu">Nu</option><option value="DIDI">DIDI</option><option value="otra">Otra</option>
+              </select></div>
+            <div class="form-group"><label for="investmentAmount">Monto a Invertir (MXN)</label><input type="number" id="investmentAmount" step="0.01" min="0" required></div>
+          </div>
+          <div class="form-row" id="normalInvestmentFields">
+            <div class="form-group"><label for="investmentTerm">Plazo (días)</label><input type="number" id="investmentTerm" min="1"></div>
+            <div class="form-group"><label for="investmentRate">Tasa de Rendimiento Anual (%)</label><input type="number" id="investmentRate" step="0.01" min="0"></div>
+          </div>
+          <div id="stockFields" style="display:none;">
+            <div class="form-row">
+              <div class="form-group"><label for="stockName">Ticker / Nombre del activo</label><input type="text" id="stockName" placeholder="Ej: FMTY14, VWRA, WALMEX" style="text-transform:uppercase;"></div>
+              <div class="form-group"><label for="stockPrice">Precio por título (compra)</label><input type="number" id="stockPrice" step="0.0001" min="0"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="stockQuantity">Cantidad de títulos</label><input type="number" id="stockQuantity" step="0.0001" min="0"></div>
+              <div class="form-group"><label for="gbmCommission">Comisión GBM (%)</label>
+                <select id="gbmCommission">
+                  <option value="0.25">Inversionista (0.25%)</option>
+                  <option value="0.20">Silver (0.20%)</option>
+                  <option value="0.15">Gold (0.15%)</option>
+                  <option value="0.125">Platinum (0.125%)</option>
+                  <option value="0.10">Black (0.10%)</option>
+                  <option value="0">Sin comisión (0%)</option>
+                </select></div>
+            </div>
+            <div class="form-row-3">
+              <div class="form-group"><label for="assetClass">Clase de activo</label>
+                <select id="assetClass"><option>ETF</option><option>FIBRA</option><option>Acción</option><option value="Fija">Renta fija</option></select></div>
+              <div class="form-group"><label for="paysDividend">¿Paga dividendos?</label>
+                <select id="paysDividend"><option value="true">Sí paga</option><option value="false">No paga (acumulativo)</option></select></div>
+              <div class="form-group"><label for="dividendFrequencyInv">Frecuencia de dividendo</label>
+                <select id="dividendFrequencyInv">
+                  <option value="mensual">Mensual</option><option value="trimestral">Trimestral</option>
+                  <option value="semestral">Semestral</option><option value="anual">Anual</option>
+                  <option value="no_paga">No paga</option>
+                </select></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="yieldPct">Yield anual estimado (%)</label><input type="number" id="yieldPct" step="0.01" min="0" placeholder="Ej: 8.5"></div>
+              <div class="form-group"><label for="currentPriceInv">Precio actual (opcional)</label><input type="number" id="currentPriceInv" step="0.0001" min="0"></div>
+            </div>
+            <p class="small muted" id="tickerSuggestion"></p>
+          </div>
+          <div class="form-group"><label for="investmentStatus">Estado</label>
+            <select id="investmentStatus"><option value="active">Activa</option><option value="sold">Vendida</option><option value="inactive">Inactiva</option></select></div>
+          <div class="summary-box">
+            <h4>💰 Resumen de la Inversión</h4>
+            <p><strong>ISR a retener (0.5% de la ganancia):</strong> <span id="calculatedTax">$0.00</span></p>
+            <p><strong>Ganancia bruta del plazo:</strong> <span id="calculatedEarnings">$0.00</span></p>
+            <p><strong>Ganancia neta:</strong> <span id="calculatedNet">$0.00</span></p>
+            <p><strong>Comisión GBM:</strong> <span id="calculatedCommission">$0.00</span></p>
+            <div id="compoundInterestInfo" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--gray-light);display:none;">
+              <p class="small" style="color:var(--primary);"><strong>📊 Interés compuesto:</strong></p>
+              <p class="small">Tasa diaria: <span id="dailyRate">0%</span></p>
+              <p class="small">Monto final: <span id="compoundFinalAmount">$0.00</span></p>
+              <p class="small">Tasa efectiva anual: <span id="effectiveAnnualRate">0%</span></p>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveInvestmentBtn" class="btn btn-primary" type="button">Guardar Inversión</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal inversión -->
+
+  <!-- INICIO: modal ingreso -->
+  <div id="incomeModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="incomeModalTitle">💰 Registrar Ingreso</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="incomeForm">
+          <input type="hidden" id="incomeId">
+          <div class="form-row">
+            <div class="form-group"><label for="incomeDate">Fecha</label><input type="date" id="incomeDate" required></div>
+            <div class="form-group"><label for="incomeCategory">Categoría</label><select id="incomeCategory" required></select></div>
+          </div>
+          <div class="form-group"><label for="incomeDescription">Descripción</label><input type="text" id="incomeDescription" placeholder="Descripción del ingreso..."></div>
+          <div class="form-group"><label for="incomeAmount">Monto (MXN)</label><input type="number" id="incomeAmount" step="0.01" min="0" required></div>
+          <div id="salaryRulePreview" class="summary-box blue">
+            <h4>📊 Distribución en bolsas 50/30/20</h4>
+            <label class="check-line"><input type="checkbox" id="incomeDistribuye"> Distribuir en bolsas 50/30/20</label>
+            <p class="small muted">Nómina, tiempo extra, prima dominical y trabajos independientes distribuyen por defecto; dividendos, ventas y otros no, pero puedes activarlo. Al distribuir, la parte de inversión queda apartada y no cuenta como disponible para gastar.</p>
+            <div id="distFields">
+            <div class="form-row-3">
+              <div class="form-group"><label for="distBase">🏠 Gastos base</label><input type="number" id="distBase" step="0.01" min="0"></div>
+              <div class="form-group"><label for="distPersonal">🎯 Personales</label><input type="number" id="distPersonal" step="0.01" min="0"></div>
+              <div class="form-group"><label for="distInversion">📈 Inversión apartada</label><input type="number" id="distInversion" step="0.01" min="0"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="distPpr">🏦 De inversión: PPR</label><input type="number" id="distPpr" step="0.01" min="0"></div>
+              <div class="form-group"><label for="distNuGbm">📊 De inversión: Nu/GBM</label><input type="number" id="distNuGbm" step="0.01" min="0"></div>
+            </div>
+            <p class="small" id="distCheck"></p>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveIncomeBtn" class="btn btn-success" type="button">Guardar Ingreso</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal ingreso -->
+
+  <!-- INICIO: modal gasto -->
+  <div id="expenseModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="expenseModalTitle">💸 Registrar Gasto</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="expenseForm">
+          <input type="hidden" id="expenseId">
+          <div class="form-row">
+            <div class="form-group"><label for="expenseDate">Fecha</label><input type="date" id="expenseDate" required></div>
+            <div class="form-group"><label for="expenseCategory">Categoría</label><select id="expenseCategory" required></select></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="expenseSubcategory">Subcategoría (opcional)</label><input type="text" id="expenseSubcategory" placeholder="Ej: tortillas, creatina, gasolina…"></div>
+            <div class="form-group"><label for="expenseBolsa">Bolsa</label>
+              <select id="expenseBolsa">
+                <option value="base">🏠 Gastos base</option>
+                <option value="personal">🎯 Personales</option>
+                <option value="inversion">📈 Inversión apartada</option>
+              </select></div>
+          </div>
+          <div class="form-group"><label for="expenseDescription">Descripción</label><input type="text" id="expenseDescription" placeholder="Descripción del gasto..."></div>
+          <div class="form-row">
+            <div class="form-group"><label for="expenseAmount">Monto (MXN)</label><input type="number" id="expenseAmount" step="0.01" min="0" required></div>
+            <div class="form-group"><label for="expensePaymentMethod">Método de pago</label><select id="expensePaymentMethod"></select></div>
+          </div>
+          <div id="cardCycleInfo" class="summary-box blue" style="display:none;"></div>
+          <div id="debtPaymentFields" class="form-group" style="display:none;">
+            <label for="debtSelect">Seleccionar deuda a pagar (opcional)</label>
+            <select id="debtSelect"><option value="">Seleccionar deuda...</option></select>
+            <small class="text-muted">Si eliges una deuda, este gasto también abona a su saldo.</small>
+          </div>
+          <div id="budgetWarning" class="summary-box warn" style="display:none;">⚠️ <span id="budgetWarningText"></span></div>
+          <label class="check-line"><input type="checkbox" id="expenseMakeRecurrent"> Crear plantilla recurrente mensual desde este gasto</label>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveExpenseBtn" class="btn btn-danger" type="button">Guardar Gasto</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal gasto -->
+
+  <!-- INICIO: modal pago -->
+  <div id="paymentModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="paymentModalTitle">💳 Registrar Pago</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="paymentForm">
+          <input type="hidden" id="paymentId">
+          <div class="form-row">
+            <div class="form-group"><label for="paymentDate">Fecha del Pago</label><input type="date" id="paymentDate" required></div>
+            <div class="form-group"><label for="paymentType">Tipo de Pago</label>
+              <select id="paymentType" required>
+                <option value="tarjeta_credito">💳 Tarjeta de Crédito (liquidación)</option>
+                <option value="prestamo">🏦 Préstamo</option>
+                <option value="credito_personal">👤 Crédito Personal</option>
+                <option value="hipoteca">🏠 Hipoteca</option>
+                <option value="auto">🚗 Crédito Automotriz</option>
+                <option value="seguro">🚗 Seguro del carro</option>
+                <option value="otros">📋 Otros</option>
+              </select></div>
+          </div>
+          <div id="paymentCardFields">
+            <div class="form-group"><label for="paymentCardCycle">Ciclo de tarjeta que liquidas (fecha de corte)</label>
+              <select id="paymentCardCycle"></select>
+              <small class="text-muted">La liquidación no se cuenta como gasto nuevo: los gastos ya se registraron al comprar.</small>
+            </div>
+          </div>
+          <div class="form-group"><label for="paymentDebtSelect">Deuda relacionada (opcional)</label><select id="paymentDebtSelect"><option value="">Ninguna</option></select></div>
+          <div class="form-group"><label for="paymentDescription">Descripción</label><input type="text" id="paymentDescription" placeholder="Ej: Pago total tarjeta, abono préstamo..." required></div>
+          <div class="form-row">
+            <div class="form-group"><label for="paymentAmount">Monto del Pago</label><input type="number" id="paymentAmount" step="0.01" min="0" required></div>
+            <div class="form-group"><label for="paymentMethod">Método de Pago</label>
+              <select id="paymentMethod" required>
+                <option value="transferencia">🏦 Transferencia</option>
+                <option value="debito">💳 Tarjeta de Débito</option>
+                <option value="efectivo">💵 Efectivo</option>
+                <option value="cheque">📝 Cheque</option>
+                <option value="otros">📋 Otros</option>
+              </select></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="savePaymentBtn" class="btn btn-warning" type="button">Registrar Pago</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal pago -->
+
+  <!-- INICIO: modal deuda -->
+  <div id="debtModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="debtModalTitle">🏦 Registrar Nueva Deuda</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="debtForm">
+          <input type="hidden" id="debtId">
+          <div class="form-row">
+            <div class="form-group"><label for="debtDate">Fecha de Registro</label><input type="date" id="debtDate" required></div>
+            <div class="form-group"><label for="debtType">Tipo de Deuda</label>
+              <select id="debtType" required>
+                <option value="seguro_carro">🚗 Seguro del carro (anual a la tarjeta)</option>
+                <option value="tarjeta_credito">💳 Tarjeta de Crédito</option>
+                <option value="prestamo_bancario">🏦 Préstamo Bancario</option>
+                <option value="credito_personal">👤 Crédito Personal</option>
+                <option value="hipoteca">🏠 Hipoteca</option>
+                <option value="credito_automotriz">🚗 Crédito Automotriz</option>
+                <option value="prestamo_familiar">👨‍👩‍👧‍👦 Préstamo Familiar</option>
+                <option value="otros">📋 Otros</option>
+              </select></div>
+          </div>
+          <div class="form-group"><label for="debtDescription">Descripción</label><input type="text" id="debtDescription" placeholder="Ej: Seguro del carro, tarjeta, préstamo..." required></div>
+          <div class="form-row">
+            <div class="form-group"><label for="debtAmount">Monto Total / Original</label><input type="number" id="debtAmount" step="0.01" min="0" required></div>
+            <div class="form-group"><label for="debtCurrentBalance">Saldo actual</label><input type="number" id="debtCurrentBalance" step="0.01" min="0"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="debtTerm">Plazo (meses)</label><input type="number" id="debtTerm" min="1" required></div>
+            <div class="form-group"><label for="debtMonthlyPayment">Pago Mensual</label><input type="number" id="debtMonthlyPayment" step="0.01" min="0" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="debtInterestRate">Tasa de Interés Anual (%)</label><input type="number" id="debtInterestRate" step="0.01" min="0" required></div>
+            <div class="form-group"><label for="debtPaymentDay">Día de pago del mes</label><input type="number" id="debtPaymentDay" min="1" max="31"></div>
+          </div>
+          <label class="check-line"><input type="checkbox" id="debtChargedToCard"> Cargada a la tarjeta de crédito</label>
+          <div class="form-group"><label for="debtStatus">Estado</label>
+            <select id="debtStatus"><option value="active">Activa</option><option value="paid">Pagada</option></select></div>
+          <div class="debt-summary">
+            <h4>📊 Resumen de la Deuda</h4>
+            <p><strong>💰 Monto total:</strong> <span id="calculatedDebtAmount">$0.00</span></p>
+            <p><strong>📅 Plazo:</strong> <span id="calculatedDebtTerm">0 meses</span></p>
+            <p><strong>💳 Pago mensual:</strong> <span id="calculatedMonthlyPayment">$0.00</span></p>
+            <p><strong>💸 Total a pagar:</strong> <span id="calculatedTotalPayment">$0.00</span></p>
+            <p><strong>📈 Intereses totales:</strong> <span id="calculatedTotalInterest">$0.00</span></p>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveDebtBtn" class="btn btn-primary" type="button">Registrar Deuda</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal deuda -->
+
+  <!-- INICIO: modal venta -->
+  <div id="saleModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="saleModalTitle">💰 Venta de Acciones</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="saleForm">
+          <input type="hidden" id="saleId">
+          <div class="form-group"><label for="saleInvestment">Seleccionar Inversión (GBM)</label><select id="saleInvestment" required></select></div>
+          <div class="form-row">
+            <div class="form-group"><label for="saleDate">Fecha de Venta</label><input type="date" id="saleDate" required></div>
+            <div class="form-group"><label for="salePrice">Precio de Venta por Título</label><input type="number" id="salePrice" step="0.0001" min="0" required></div>
+          </div>
+          <div class="form-group"><label for="quantitySold">Cantidad a Vender</label><input type="number" id="quantitySold" step="0.0001" min="0" required><small id="availableQuantity" class="text-muted"></small></div>
+          <div class="summary-box">
+            <h4>📊 Análisis de Venta</h4>
+            <p><strong>📅 Fecha de compra:</strong> <span id="purchaseDate">--</span></p>
+            <p><strong>💰 Precio de compra:</strong> <span id="originalPrice">$0.00</span></p>
+            <p><strong>💸 Precio de venta:</strong> <span id="currentSalePrice">$0.00</span></p>
+            <p><strong>📈 Ganancia/Pérdida total:</strong> <span id="totalProfitLoss">$0.00</span></p>
+            <p><strong>📊 Porcentaje de ganancia:</strong> <span id="profitPercentage">0%</span></p>
+            <p><strong>💳 Comisión de venta:</strong> <span id="saleCommissionAmount">$0.00</span></p>
+            <p><strong>✨ Ganancia neta:</strong> <span id="netProfit">$0.00</span></p>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveSaleBtn" class="btn btn-warning" type="button">Registrar Venta</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal venta -->
+
+  <!-- INICIO: modal dividendo -->
+  <div id="dividendModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="dividendModalTitle">💎 Registro de Dividendos</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="dividendForm">
+          <input type="hidden" id="dividendId">
+          <div class="form-group"><label for="dividendInvestment">Seleccionar activo GBM</label><select id="dividendInvestment" required></select></div>
+          <div class="form-row">
+            <div class="form-group"><label for="dividendDate">Fecha del Dividendo</label><input type="date" id="dividendDate" required></div>
+            <div class="form-group"><label for="dividendAmount">Monto del Dividendo</label><input type="number" id="dividendAmount" step="0.01" min="0" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="yieldPercentage">Yield Anual (%)</label><input type="number" id="yieldPercentage" step="0.01" min="0"></div>
+            <div class="form-group"><label for="dividendFrequency">Frecuencia</label>
+              <select id="dividendFrequency">
+                <option value="mensual">📅 Mensual</option><option value="trimestral">📊 Trimestral</option>
+                <option value="semestral">📆 Semestral</option><option value="anual">🗓️ Anual</option>
+              </select></div>
+          </div>
+          <div class="summary-box">
+            <h4>📈 Análisis de Dividendo</h4>
+            <p><strong>📅 Fecha de compra:</strong> <span id="dividendPurchaseDate">--</span></p>
+            <p><strong>💰 Inversión original:</strong> <span id="originalInvestment">$0.00</span></p>
+            <p><strong>📊 Rendimiento por dividendo:</strong> <span id="dividendYield">0%</span></p>
+            <p><strong>📈 Proyección anual:</strong> <span id="annualProjection">$0.00</span></p>
+            <p><strong>⏰ Próximo dividendo estimado:</strong> <span id="nextDividend">--</span></p>
+            <p><strong>🎯 Total acumulado en dividendos:</strong> <span id="totalDividendsReceived">$0.00</span></p>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveDividendBtn" class="btn btn-success" type="button">Registrar Dividendo</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal dividendo -->
+
+  <!-- INICIO: modal amortización -->
+  <div id="amortizationModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content wide">
+      <div class="modal-header"><h3>📊 Tabla de Amortización</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label for="amortizationDebtSelect">Seleccionar Deuda</label><select id="amortizationDebtSelect"></select></div>
+        <div class="table-wrap">
+          <table id="amortizationTable">
+            <thead><tr><th>No. Pago</th><th>Fecha</th><th>Saldo Anterior</th><th>Pago</th><th>Interés</th><th>Capital</th><th>Saldo Restante</th><th>Tipo</th></tr></thead>
+            <tbody id="amortizationTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline-dark" data-close type="button">Cerrar</button></div>
+    </div>
+  </div>
+  <!-- FIN: modal amortización -->
+
+  <!-- INICIO: modal actualizar precios -->
+  <div id="pricesModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content wide">
+      <div class="modal-header"><h3>🔄 Actualizar precios de hoy</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <p class="small muted">Captura el precio actual de cada posición tal como lo ves en GBM. Al guardar se actualiza la plusvalía y se guarda la foto diaria del portafolio.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Activo</th><th>Clase</th><th>Cantidad</th><th>Costo promedio</th><th>Precio anterior</th><th>Precio de hoy</th></tr></thead>
+            <tbody id="pricesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="savePricesBtn" class="btn btn-primary" type="button">💾 Guardar precios de hoy</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal actualizar precios -->
+
+  <!-- INICIO: modal meta -->
+  <div id="goalModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="goalModalTitle">🎯 Nueva meta de ahorro</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="goalForm">
+          <input type="hidden" id="goalId">
+          <div class="form-row">
+            <div class="form-group"><label for="goalFormName">Nombre de la meta</label><input type="text" id="goalFormName" required placeholder="Ej: Reparar el carro"></div>
+            <div class="form-group"><label for="goalFormAmount">Monto objetivo (MXN)</label><input type="number" id="goalFormAmount" step="0.01" min="0" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="goalFormType">Tipo de meta</label>
+              <select id="goalFormType">
+                <option value="carro">🚗 Carro (trabajo + personal)</option>
+                <option value="vivienda">🏠 Vivienda</option>
+                <option value="emergencia">🛡️ Fondo de emergencia</option>
+                <option value="viaje">✈️ Viaje</option>
+                <option value="general">🎯 General</option>
+              </select></div>
+            <div class="form-group"><label for="goalFormDate">Fecha objetivo</label><input type="date" id="goalFormDate"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="goalFormMonths">O plazo en meses</label><input type="number" id="goalFormMonths" min="1" max="360" placeholder="Ej: 12"></div>
+            <div class="form-group"><label for="goalFormSaved">Ya ahorrado (MXN)</label><input type="number" id="goalFormSaved" step="0.01" min="0" value="0"></div>
+          </div>
+          <h4 style="margin:10px 0 6px;">¿De qué bolsa sale el ahorro? (debe sumar 100%)</h4>
+          <div class="form-row">
+            <div class="form-group"><label for="goalPctBase">🏠 % gastos base (trabajo)</label><input type="number" id="goalPctBase" min="0" max="100" step="1" value="50"></div>
+            <div class="form-group"><label for="goalPctPersonal">🎯 % gastos personales</label><input type="number" id="goalPctPersonal" min="0" max="100" step="1" value="50"></div>
+          </div>
+          <p class="small" id="goalPctCheck"></p>
+          <div class="summary-box blue" id="goalFormPreview"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveGoalBtn" class="btn btn-success" type="button">Guardar meta</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal meta -->
+
+  <!-- INICIO: modal abono a meta -->
+  <div id="goalPaymentModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content small">
+      <div class="modal-header"><h3>💵 Abonar a la meta</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="goalPaymentGoalId">
+        <p class="small" id="goalPaymentName"></p>
+        <div class="form-row">
+          <div class="form-group"><label for="goalPaymentDate">Fecha</label><input type="date" id="goalPaymentDate"></div>
+          <div class="form-group"><label for="goalPaymentAmount">Monto del abono</label><input type="number" id="goalPaymentAmount" step="0.01" min="0"></div>
+        </div>
+        <div class="form-group"><label for="goalPaymentNote">Nota (opcional)</label><input type="text" id="goalPaymentNote" placeholder="Ej: apartado de nómina"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveGoalPaymentBtn" class="btn btn-success" type="button">Registrar abono</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal abono a meta -->
+
+  <!-- INICIO: modal presupuestos -->
+  <div id="budgetsModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3>🎯 Presupuestos mensuales</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <p class="small muted">Activa solo los que quieras controlar y ajusta el monto. Vienen precargadas tus cifras de referencia como sugerencia editable.</p>
+        <div id="budgetsFormRows"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveBudgetsBtn" class="btn btn-primary" type="button">💾 Guardar presupuestos</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal presupuestos -->
+
+  <!-- INICIO: modal plantilla recurrente -->
+  <div id="recurrentModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="recurrentModalTitle">🔁 Plantilla de gasto recurrente</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <form id="recurrentForm">
+          <input type="hidden" id="recurrentId">
+          <div class="form-row">
+            <div class="form-group"><label for="recurrentName">Nombre</label><input type="text" id="recurrentName" required placeholder="Ej: Renta, Internet, Luz…"></div>
+            <div class="form-group"><label for="recurrentCategory">Categoría</label><select id="recurrentCategory"></select></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="recurrentAmount">Monto</label><input type="number" id="recurrentAmount" step="0.01" min="0" required></div>
+            <div class="form-group"><label for="recurrentDay">Día del mes</label><input type="number" id="recurrentDay" min="1" max="31" value="1"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="recurrentFrequency">Frecuencia</label>
+              <select id="recurrentFrequency"><option value="mensual">Mensual</option><option value="bimestral">Bimestral (luz)</option><option value="anual">Anual</option></select></div>
+            <div class="form-group"><label for="recurrentMethod">Método de pago</label><select id="recurrentMethod"></select></div>
+          </div>
+          <label class="check-line"><input type="checkbox" id="recurrentActive" checked> Plantilla activa</label>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveRecurrentBtn" class="btn btn-primary" type="button">Guardar plantilla</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal plantilla recurrente -->
+
+  <!-- INICIO: modal ajuste de bolsa -->
+  <div id="bolsaAdjustModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content small">
+      <div class="modal-header"><h3>✏️ Ajuste manual de bolsa</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label for="bolsaAdjustSelect">Bolsa</label>
+          <select id="bolsaAdjustSelect">
+            <option value="base">🏠 Gastos base</option>
+            <option value="personal">🎯 Personales</option>
+            <option value="inversion">📈 Inversión apartada</option>
+          </select></div>
+        <div class="form-row">
+          <div class="form-group"><label for="bolsaAdjustDate">Fecha</label><input type="date" id="bolsaAdjustDate"></div>
+          <div class="form-group"><label for="bolsaAdjustAmount">Monto (+ suma, − resta)</label><input type="number" id="bolsaAdjustAmount" step="0.01"></div>
+        </div>
+        <div class="form-group"><label for="bolsaAdjustNote">Motivo</label><input type="text" id="bolsaAdjustNote" placeholder="Ej: saldo inicial, corrección…"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="saveBolsaAdjustBtn" class="btn btn-primary" type="button">Guardar ajuste</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal ajuste de bolsa -->
+
+  <!-- INICIO: modal importar -->
+  <div id="importModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3>📥 Importar tus datos de Google Sheets</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <div class="summary-box blue">
+          <p><strong>Opción A (recomendada):</strong> pega el archivo <code>exportador-apps-script.gs</code> en tu proyecto de Apps Script, ejecuta <code>exportarTodoJSON()</code> y sube aquí el JSON que genera. Trae todas tus hojas de una vez, sin recapturar.</p>
+          <p style="margin-top:6px;"><strong>Opción B:</strong> en Google Sheets descarga cada hoja como CSV (Archivo → Descargar → CSV) y súbela aquí; se detecta la hoja por sus encabezados.</p>
+          <p style="margin-top:6px;"><strong>Opción C:</strong> pega el texto JSON directamente abajo.</p>
+        </div>
+        <div class="form-group" style="margin-top:14px;">
+          <label for="importFile">Archivo JSON o CSV</label>
+          <input type="file" id="importFile" accept=".json,.csv,application/json,text/csv">
+        </div>
+        <div class="form-group">
+          <label for="importText">O pega el JSON aquí</label>
+          <textarea id="importText" placeholder='{"inversiones":[...],"transacciones":[...]}'></textarea>
+        </div>
+        <div class="toolbar">
+          <button id="previewImportBtn" class="btn btn-outline-dark" type="button">🔍 Vista previa</button>
+        </div>
+        <div id="importPreview" style="margin-top:12px;"></div>
+        <div class="form-group" style="margin-top:12px;">
+          <label for="importMode">Al importar:</label>
+          <select id="importMode">
+            <option value="fusionar">Fusionar (deduplicar por id, conserva lo que ya tienes)</option>
+            <option value="reemplazar">Reemplazar solo las colecciones importadas (las demás quedan intactas)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-dark" data-close type="button">Cancelar</button>
+        <button id="applyImportBtn" class="btn btn-success" type="button" disabled>✅ Importar ahora</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal importar -->
+
+  <!-- INICIO: modal respaldo y datos -->
+  <div id="dataModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header"><h3>💾 Respaldo y datos</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body">
+        <p class="small muted">Tu respaldo es tu responsabilidad: si borras el navegador o cambias de celular, sin respaldo se pierde el historial local.</p>
+        <div id="dataModalSummary" style="margin:12px 0;"></div>
+        <div class="toolbar">
+          <button id="exportJsonBtn" class="btn btn-primary" type="button">⬇️ Exportar respaldo JSON completo</button>
+        </div>
+        <h4 style="margin:16px 0 8px;">Exportar CSV por tabla</h4>
+        <div class="form-row">
+          <div class="form-group"><label for="exportCsvSelect">Tabla</label><select id="exportCsvSelect"></select></div>
+          <div class="form-group" style="align-self:end;"><button id="exportCsvBtn" class="btn btn-outline-dark" type="button">⬇️ Descargar CSV</button></div>
+        </div>
+        <hr style="margin:18px 0;border:none;border-top:1px solid var(--gray-light);">
+        <h4 style="color:var(--danger);">Zona de peligro</h4>
+        <p class="small muted">Borra TODOS los datos locales de esta app en este navegador. No se puede deshacer.</p>
+        <button id="deleteAllBtn" class="btn btn-danger" type="button">🗑️ Borrar todos mis datos</button>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline-dark" data-close type="button">Cerrar</button></div>
+    </div>
+  </div>
+  <!-- FIN: modal respaldo y datos -->
+
+  <!-- INICIO: modal confirmación -->
+  <div id="confirmModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content small">
+      <div class="modal-header"><h3 id="confirmModalTitle">⚠️ Confirmación</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body"><p id="confirmModalMessage">¿Estás seguro?</p></div>
+      <div class="modal-footer">
+        <button id="cancelConfirmBtn" class="btn btn-outline-dark" type="button">Cancelar</button>
+        <button id="acceptConfirmBtn" class="btn btn-primary" type="button">Aceptar</button>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal confirmación -->
+
+  <!-- INICIO: modal alerta -->
+  <div id="alertModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content small">
+      <div class="modal-header"><h3 id="alertModalTitle">🔔 Aviso</h3><button class="close-modal" data-close type="button">&times;</button></div>
+      <div class="modal-body"><div id="alertModalBody"></div></div>
+      <div class="modal-footer"><button class="btn btn-primary" data-close type="button">Entendido</button></div>
+    </div>
+  </div>
+  <!-- FIN: modal alerta -->
+
+  <!-- ===== INICIO: navegación inferior móvil (tipo app, solo celular) ===== -->
+  <nav class="bottom-nav" aria-label="Secciones principales">
+    <button class="bottom-tab" data-tab="accounting" type="button" aria-label="Contabilidad"><span class="bottom-tab-icon" aria-hidden="true">💳</span><span class="bottom-tab-label">Contab.</span></button>
+    <button class="bottom-tab" data-tab="investments" type="button" aria-label="Inversiones"><span class="bottom-tab-icon" aria-hidden="true">📈</span><span class="bottom-tab-label">Invers.</span></button>
+    <button class="bottom-tab" data-tab="portfolio" type="button" aria-label="Portafolio"><span class="bottom-tab-icon" aria-hidden="true">📊</span><span class="bottom-tab-label">Portaf.</span></button>
+    <button class="bottom-tab" data-tab="budget" type="button" aria-label="Presupuesto 50-30-20"><span class="bottom-tab-icon" aria-hidden="true">🧮</span><span class="bottom-tab-label">Presup.</span></button>
+    <button class="bottom-tab" data-tab="savings" type="button" aria-label="Plan de ahorro"><span class="bottom-tab-icon" aria-hidden="true">🎯</span><span class="bottom-tab-label">Ahorro</span></button>
+    <button class="bottom-tab" data-tab="reports" type="button" aria-label="Reportes y análisis"><span class="bottom-tab-icon" aria-hidden="true">📋</span><span class="bottom-tab-label">Reportes</span></button>
+    <button class="bottom-tab" data-tab="settings" type="button" aria-label="Ajustes"><span class="bottom-tab-icon" aria-hidden="true">⚙️</span><span class="bottom-tab-label">Ajustes</span></button>
+  </nav>
+  <!-- ===== FIN: navegación inferior móvil ===== -->
+
+  <!-- ===== INICIO: botón flotante de acción rápida (celular y tablet) ===== -->
+  <button id="quickActionBtn" class="fab" type="button" aria-label="Acción rápida: registrar gasto, ingreso, pagar tarjeta o actualizar precios" aria-haspopup="dialog">＋</button>
+  <!-- ===== FIN: botón flotante ===== -->
+
+  <!-- ===== INICIO: hoja de acciones rápidas ===== -->
+  <div id="quickActionsModal" class="modal" role="dialog" aria-modal="true" aria-label="Acciones rápidas">
+    <div class="modal-content small">
+      <div class="modal-header"><h3>⚡ Acción rápida</h3><button class="close-modal" data-close type="button" aria-label="Cerrar">&times;</button></div>
+      <div class="modal-body">
+        <div class="quick-actions">
+          <button class="quick-action" data-quick="gasto" type="button"><span aria-hidden="true">💸</span> Registrar gasto</button>
+          <button class="quick-action" data-quick="ingreso" type="button"><span aria-hidden="true">💰</span> Registrar ingreso</button>
+          <button class="quick-action" data-quick="tarjeta" type="button"><span aria-hidden="true">💳</span> Pagar tarjeta</button>
+          <button class="quick-action" data-quick="precios" type="button"><span aria-hidden="true">🔄</span> Actualizar precios GBM</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- ===== FIN: hoja de acciones rápidas ===== -->
+
+  <div id="toastContainer" aria-live="polite"></div>
+  <div id="printReport"></div>
+
+  <!-- INICIO: scripts locales (rutas relativas) -->
+  <script src="js/datos.js"></script>
+  <script src="js/analisis.js"></script>
+  <script src="js/app.js"></script>
+  <!-- FIN: scripts locales -->
+</body>
+</html>
+<!-- ============================================================
+     FIN: index.html
+     ============================================================ -->

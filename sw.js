@@ -1,24 +1,28 @@
 /* ============================================================
    INICIO: sw.js — Service worker del Gestor Financiero PWA
    Qué hace: cachea el app shell (HTML, CSS, JS, iconos) para
-   que la app abra sin conexión. Estrategia: red primero para
-   el HTML (actualizaciones sin quedar atrapado en una versión
-   vieja) y caché primero para CSS/JS/iconos versionados.
-   Al cambiar archivos, sube el número de VERSION_CACHE.
+   que la app abra sin conexión. Estrategia ANTI-MEZCLA: HTML,
+   CSS y JS van RED PRIMERO (con fallback a caché sin conexión),
+   así estando en línea nunca conviven un index.html nuevo con
+   un app.js viejo del caché, que era lo que tronaba el arranque
+   con «Cannot read properties of null (addEventListener)».
+   Iconos y manifest van caché primero (cambian rara vez).
+   Al cambiar archivos, sube el número de VERSION_CACHE y el
+   ?v= de css/js en index.html.
    Los datos del usuario NO pasan por aquí: viven en
    localStorage y nunca se suben a ningún servidor.
    ============================================================ */
 'use strict';
 
 /* ===== INICIO: configuración del caché ===== */
-var VERSION_CACHE = 'gestor-financiero-v7';
+var VERSION_CACHE = 'gestor-financiero-v8';
 var ARCHIVOS_SHELL = [
   './',
   'index.html',
-  'css/estilos.css',
-  'js/datos.js',
-  'js/analisis.js',
-  'js/app.js',
+  'css/estilos.css?v=8',
+  'js/datos.js?v=8',
+  'js/analisis.js?v=8',
+  'js/app.js?v=8',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -48,22 +52,36 @@ self.addEventListener('activate', function(evento){
 });
 /* ===== FIN: activación ===== */
 
-/* ===== INICIO: fetch — red primero en navegación, caché en assets ===== */
+/* ===== INICIO: fetch — red primero en código, caché en iconos =====
+   Qué hace: navegación, HTML, CSS y JS siempre intentan la red
+   primero y solo caen al caché sin conexión; así HTML y JS son
+   siempre de la misma versión. El resto (iconos, manifest) va
+   caché primero con actualización en segundo plano. */
+function esCodigo(url, request){
+  return request.mode === 'navigate' ||
+    /\.(html|css|js)$/.test(url.pathname);
+}
 self.addEventListener('fetch', function(evento){
   var url = new URL(evento.request.url);
   /* Solo intercepta peticiones GET del mismo origen.
      Highcharts y fuentes (CDN) van directo a la red. */
   if (evento.request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  if (evento.request.mode === 'navigate'){
+  if (esCodigo(url, evento.request)){
     evento.respondWith(
       fetch(evento.request)
         .then(function(respuesta){
-          var copia = respuesta.clone();
-          caches.open(VERSION_CACHE).then(function(cache){ cache.put('index.html', copia); });
+          if (respuesta && respuesta.status === 200){
+            var copia = respuesta.clone();
+            var clave = evento.request.mode === 'navigate' ? 'index.html' : evento.request;
+            caches.open(VERSION_CACHE).then(function(cache){ cache.put(clave, copia); });
+          }
           return respuesta;
         })
-        .catch(function(){ return caches.match('index.html'); })
+        .catch(function(){
+          if (evento.request.mode === 'navigate') return caches.match('index.html');
+          return caches.match(evento.request, {ignoreSearch:true});
+        })
     );
     return;
   }

@@ -382,3 +382,25 @@ navegador o reinstalas, **sin respaldo se pierde el historial local**.
 Sube los archivos cambiados al repositorio. Si cambiaste CSS/JS, sube el
 número de `VERSION_CACHE` en `sw.js` (ej. `gestor-financiero-v7`) para que
 los navegadores tomen la versión nueva sin quedarse con caché vieja.
+
+## 🔄 Actualización 2026-12-19 — v8: adiós al error `addEventListener` de null
+
+Si viste en consola `Uncaught TypeError: Cannot read properties of null
+(reading 'addEventListener')`, era una **mezcla de versiones por el caché**:
+la página nueva cargaba con un `app.js` viejo (o al revés) y ese código
+buscaba botones que ya no existían igual. Corregido en tres frentes:
+
+- El service worker ahora pide **HTML, CSS y JS siempre primero a la red**
+  (solo usa el caché sin conexión), así nunca conviven versiones mezcladas
+  estando en línea. Caché `gestor-financiero-v8` y referencias `?v=8`.
+- Conectar eventos ya es seguro: si un elemento no existe, se avisa en
+  consola y la app sigue; ningún botón ausente tumba el arranque.
+- El arranque y cada sección se pintan por separado: aunque algo falle,
+  la app se muestra y el resto funciona.
+
+**Si aún ves la versión vieja:** sube el código nuevo a GitHub, abre la app
+y recarga forzado con **Ctrl+Shift+R** (en celular, cierra la app instalada
+y vuelve a abrirla; debe salir el aviso de nueva versión). Como último
+recurso, borrar los datos del sitio en el navegador **solo con un respaldo
+JSON exportado antes**, porque tus datos viven en ese navegador y se
+perderían.

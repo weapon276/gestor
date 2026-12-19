@@ -45,6 +45,30 @@ var ETIQUETAS_COLECCION = {
 
 /* ===== INICIO: utilidades de formato y DOM ===== */
 function $(id){ return document.getElementById(id); }
+/* ===== INICIO: conectar — addEventListener seguro por id =====
+   Qué hace: conecta un evento solo si el elemento existe. Si el
+   HTML y el JS quedan de versiones mezcladas por el caché (un id
+   nuevo aún no está, o uno viejo ya no está), avisa en consola y
+   sigue: ningún elemento ausente tumba el arranque de la app. */
+function conectar(id, evento, fn){
+  var el = $(id);
+  if (!el){
+    console.warn('[Gestor] Elemento no encontrado, se omite su evento:', id);
+    return null;
+  }
+  el.addEventListener(evento, fn);
+  return el;
+}
+function conectarLista(ids, evento, fn){
+  (ids || []).forEach(function(id){ conectar(id, evento, fn); });
+}
+/* Ejecuta un bloque del arranque/render sin que un fallo en una
+   sección oculte toda la app; el error queda en consola. */
+function intentar(nombre, fn){
+  try{ return fn(); }
+  catch(e){ console.error('[Gestor] Falló ' + nombre + ':', e); return null; }
+}
+/* ===== FIN: conectar seguro ===== */
 function esc(v){
   return String(v === null || v === undefined ? '' : v)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -131,6 +155,7 @@ function badgeClase(clase){
   return '<span class="badge ' + c + '">' + esc(texto) + '</span>';
 }
 function opcionesSelect(select, opciones, valorActual){
+  if (!select) return;
   select.innerHTML = opciones.map(function(o){
     return '<option value="' + esc(o.valor) + '"' + (o.valor === valorActual ? ' selected' : '') + '>' + esc(o.etiqueta) + '</option>';
   }).join('');
@@ -140,6 +165,7 @@ function opcionesSelect(select, opciones, valorActual){
 /* ===== INICIO: toasts y modales ===== */
 function toast(mensaje, tipo){
   var caja = $('toastContainer');
+  if (!caja){ console.warn('[Gestor] Sin contenedor de avisos:', mensaje); return; }
   var div = document.createElement('div');
   div.className = 'toast ' + (tipo || '');
   div.textContent = mensaje;
@@ -242,17 +268,20 @@ function renderPaginacion(idContenedor, pagina, totalPaginas, alCambiar){
 
 /* ===== INICIO: refrescarTodo — repinta la pestaña activa y selectores ===== */
 function refrescarTodo(){
-  poblarSelectoresAnio();
-  poblarSelectoresMes();
-  renderContabilidad();
-  renderInversiones();
-  renderPortafolio();
-  renderPresupuesto();
-  renderDespensa();
-  renderMetas();
-  renderReportes();
-  renderAjustes();
-  aplicarPrivacidad();
+  /* Cada sección se pinta por separado: si una falla (p. ej. HTML
+     y JS de versiones mezcladas por el caché), las demás siguen
+     vivas y el error queda en consola, no en pantalla en blanco. */
+  intentar('selectores de año', poblarSelectoresAnio);
+  intentar('selectores de mes', poblarSelectoresMes);
+  intentar('render Contabilidad', renderContabilidad);
+  intentar('render Inversiones', renderInversiones);
+  intentar('render Portafolio', renderPortafolio);
+  intentar('render Presupuesto', renderPresupuesto);
+  intentar('render Despensa', renderDespensa);
+  intentar('render Metas', renderMetas);
+  intentar('render Reportes', renderReportes);
+  intentar('render Ajustes', renderAjustes);
+  intentar('aplicar privacidad', aplicarPrivacidad);
 }
 /* ===== FIN: refrescarTodo ===== */
 
@@ -1634,7 +1663,7 @@ function renderCamposPprAjustes(){
     '<div class="form-group"><label for="cfgPctNuGbm">De la nómina a Nu/GBM</label>' +
     '<input type="number" id="cfgPctNuGbm" min="0" max="100" step="1" value="' + gfNum(dist.nuGbm) + '"></div></div>';
   ['cfgPctPpr','cfgPctNuGbm'].forEach(function(id){
-    $(id).addEventListener('input', actualizarNotaDistribucion);
+    conectar(id, 'input', actualizarNotaDistribucion);
   });
 }
 /* --- FIN: renderCamposPprAjustes --- */
@@ -3184,78 +3213,78 @@ function conectarEventos(){
   document.addEventListener('keydown', function(ev){
     if (ev.key === 'Escape') cerrarTodosModales();
   });
-  $('cancelConfirmBtn').addEventListener('click', function(){ cerrarModal('confirmModal'); });
-  $('acceptConfirmBtn').addEventListener('click', function(){
+  conectar('cancelConfirmBtn', 'click', function(){ cerrarModal('confirmModal'); });
+  conectar('acceptConfirmBtn', 'click', function(){
     cerrarModal('confirmModal');
     if (UI.confirmCallback){ var cb = UI.confirmCallback; UI.confirmCallback = null; cb(); }
   });
 
-  $('togglePrivacyBtn').addEventListener('click', function(){
+  conectar('togglePrivacyBtn', 'click', function(){
     UI.privacidad = !UI.privacidad;
     DB.estado.config.privacidad = UI.privacidad;
     DB.guardar();
     aplicarPrivacidad();
     toast(UI.privacidad ? 'Valores ocultos.' : 'Valores visibles.');
   });
-  $('openImportBtn').addEventListener('click', function(){ abrirModal('importModal'); });
-  $('settingsImportBtn').addEventListener('click', function(){ abrirModal('importModal'); });
-  $('openDataBtn').addEventListener('click', function(){
+  conectar('openImportBtn', 'click', function(){ abrirModal('importModal'); });
+  conectar('settingsImportBtn', 'click', function(){ abrirModal('importModal'); });
+  conectar('openDataBtn', 'click', function(){
     $('dataModalSummary').innerHTML = resumenDatosHTML();
     abrirModal('dataModal');
   });
-  $('settingsDataBtn').addEventListener('click', function(){
+  conectar('settingsDataBtn', 'click', function(){
     $('dataModalSummary').innerHTML = resumenDatosHTML();
     abrirModal('dataModal');
   });
-  $('previewImportBtn').addEventListener('click', previsualizarImportacion);
-  $('importFile').addEventListener('change', previsualizarImportacion);
-  $('applyImportBtn').addEventListener('click', aplicarImportacionUI);
-  $('exportJsonBtn').addEventListener('click', exportarRespaldoJSON);
-  $('exportCsvBtn').addEventListener('click', exportarCSVUI);
-  $('deleteAllBtn').addEventListener('click', borrarTodosDatosUI);
+  conectar('previewImportBtn', 'click', previsualizarImportacion);
+  conectar('importFile', 'change', previsualizarImportacion);
+  conectar('applyImportBtn', 'click', aplicarImportacionUI);
+  conectar('exportJsonBtn', 'click', exportarRespaldoJSON);
+  conectar('exportCsvBtn', 'click', exportarCSVUI);
+  conectar('deleteAllBtn', 'click', borrarTodosDatosUI);
 
   /* Contabilidad */
-  $('addIncomeBtn').addEventListener('click', function(){ abrirIngreso(); });
-  $('addExpenseBtn').addEventListener('click', function(){ abrirGasto(); });
-  $('addPaymentBtn').addEventListener('click', function(){ abrirPago(); });
-  $('addDebtBtn').addEventListener('click', function(){ abrirDeuda(); });
-  $('addCarInsuranceBtn').addEventListener('click', function(){ abrirDeuda(null, true); });
-  $('payCardBtn').addEventListener('click', function(){ abrirPago(null, true); });
-  $('cardSettingsBtn').addEventListener('click', function(){ activarTab('settings'); });
-  $('viewAmortizationBtn').addEventListener('click', function(){ abrirAmortizacion(); });
-  $('amortizationDebtSelect').addEventListener('change', actualizarAmortizacionUI);
+  conectar('addIncomeBtn', 'click', function(){ abrirIngreso(); });
+  conectar('addExpenseBtn', 'click', function(){ abrirGasto(); });
+  conectar('addPaymentBtn', 'click', function(){ abrirPago(); });
+  conectar('addDebtBtn', 'click', function(){ abrirDeuda(); });
+  conectar('addCarInsuranceBtn', 'click', function(){ abrirDeuda(null, true); });
+  conectar('payCardBtn', 'click', function(){ abrirPago(null, true); });
+  conectar('cardSettingsBtn', 'click', function(){ activarTab('settings'); });
+  conectar('viewAmortizationBtn', 'click', function(){ abrirAmortizacion(); });
+  conectar('amortizationDebtSelect', 'change', actualizarAmortizacionUI);
   ['yearSelector','reportYearSelector'].forEach(function(id){
-    $(id).addEventListener('change', function(){
+    conectar(id, 'change', function(){
       UI.anioSeleccionado = this.value;
       refrescarTodo();
     });
   });
-  $('monthSelector').addEventListener('change', function(){
+  conectar('monthSelector', 'change', function(){
     UI.mesSeleccionado = this.value; renderDeficitMes(); aplicarPrivacidad();
   });
-  $('expenseChartMonthSelector').addEventListener('change', function(){
+  conectar('expenseChartMonthSelector', 'change', function(){
     UI.mesGraficaGastos = this.value; renderGraficasContabilidad();
   });
   ['txSearch','txMonthFilter','txCategoryFilter','txTypeFilter'].forEach(function(id){
-    $(id).addEventListener('input', function(){
+    conectar(id, 'input', function(){
       UI.paginaTransacciones = 1; renderTransacciones(); aplicarPrivacidad();
     });
-    $(id).addEventListener('change', function(){
+    conectar(id, 'change', function(){
       UI.paginaTransacciones = 1; renderTransacciones(); aplicarPrivacidad();
     });
   });
-  $('editBudgetsBtn').addEventListener('click', abrirPresupuestos);
-  $('saveBudgetsBtn').addEventListener('click', guardarPresupuestosUI);
-  $('addRecurrentBtn').addEventListener('click', function(){ abrirRecurrente(); });
-  $('saveRecurrentBtn').addEventListener('click', guardarRecurrenteUI);
-  $('applyRecurrentsBtn').addEventListener('click', aplicarRecurrentesDelMes);
-  $('adjustBolsaBtn').addEventListener('click', function(){
+  conectar('editBudgetsBtn', 'click', abrirPresupuestos);
+  conectar('saveBudgetsBtn', 'click', guardarPresupuestosUI);
+  conectar('addRecurrentBtn', 'click', function(){ abrirRecurrente(); });
+  conectar('saveRecurrentBtn', 'click', guardarRecurrenteUI);
+  conectar('applyRecurrentsBtn', 'click', aplicarRecurrentesDelMes);
+  conectar('adjustBolsaBtn', 'click', function(){
     $('bolsaAdjustDate').value = gfHoy();
     $('bolsaAdjustAmount').value = '';
     $('bolsaAdjustNote').value = '';
     abrirModal('bolsaAdjustModal');
   });
-  $('saveBolsaAdjustBtn').addEventListener('click', function(){
+  conectar('saveBolsaAdjustBtn', 'click', function(){
     var monto = gfNum($('bolsaAdjustAmount').value);
     if (monto === 0){ toast('Captura un monto distinto de cero.', 'warning'); return; }
     DB.guardarRegistro('ajustesBolsa', {
@@ -3269,84 +3298,84 @@ function conectarEventos(){
   });
 
   /* Formularios contabilidad */
-  $('saveIncomeBtn').addEventListener('click', guardarIngresoUI);
-  $('incomeCategory').addEventListener('change', function(){
+  conectar('saveIncomeBtn', 'click', guardarIngresoUI);
+  conectar('incomeCategory', 'change', function(){
     actualizarPreviewNomina({reiniciarInterruptor:true});
   });
-  $('incomeAmount').addEventListener('input', function(){ actualizarPreviewNomina({}); });
-  $('incomeDistribuye').addEventListener('change', function(){ actualizarPreviewNomina({}); });
+  conectar('incomeAmount', 'input', function(){ actualizarPreviewNomina({}); });
+  conectar('incomeDistribuye', 'change', function(){ actualizarPreviewNomina({}); });
   ['distBase','distPersonal','distInversion','distMontoGBM','distMontoFondo','distMontoPPR'].forEach(function(id){
-    $(id).addEventListener('input', verificarDistribucionUI);
+    conectar(id, 'input', verificarDistribucionUI);
   });
-  $('destinoOpciones').addEventListener('change', actualizarDestinoUI);
-  $('ingresoAbonoMetaCheck').addEventListener('change', function(){
+  conectar('destinoOpciones', 'change', actualizarDestinoUI);
+  conectar('ingresoAbonoMetaCheck', 'change', function(){
     if (this.checked && gfNum($('ingresoAbonoMetaMonto').value) <= 0){
       $('ingresoAbonoMetaMonto').value = montoSugeridoAbonoUI().toFixed(2);
     }
     actualizarAbonoMetaUI();
   });
-  $('ingresoAbonoMetaSelect').addEventListener('change', function(){
+  conectar('ingresoAbonoMetaSelect', 'change', function(){
     $('ingresoAbonoMetaMonto').value = montoSugeridoAbonoUI().toFixed(2);
     actualizarAbonoMetaUI();
   });
-  $('ingresoAbonoMetaMonto').addEventListener('input', actualizarAbonoMetaUI);
-  $('saveExpenseBtn').addEventListener('click', guardarGastoUI);
-  $('expenseCategory').addEventListener('change', function(){
+  conectar('ingresoAbonoMetaMonto', 'input', actualizarAbonoMetaUI);
+  conectar('saveExpenseBtn', 'click', guardarGastoUI);
+  conectar('expenseCategory', 'change', function(){
     $('expenseBolsa').value = gfBolsaDeCategoria(this.value);
     actualizarInfoGasto();
   });
   ['expenseDate','expensePaymentMethod','expenseAmount'].forEach(function(id){
-    $(id).addEventListener('input', actualizarInfoGasto);
-    $(id).addEventListener('change', actualizarInfoGasto);
+    conectar(id, 'input', actualizarInfoGasto);
+    conectar(id, 'change', actualizarInfoGasto);
   });
-  $('savePaymentBtn').addEventListener('click', guardarPagoUI);
-  $('paymentType').addEventListener('change', actualizarFormularioPago);
-  $('paymentCardCycle').addEventListener('change', function(){
+  conectar('savePaymentBtn', 'click', guardarPagoUI);
+  conectar('paymentType', 'change', actualizarFormularioPago);
+  conectar('paymentCardCycle', 'change', function(){
     var opcion = this.selectedOptions[0];
     if (opcion) $('paymentAmount').value = gfNum(opcion.getAttribute('data-porpagar')).toFixed(2);
   });
-  $('saveDebtBtn').addEventListener('click', guardarDeudaUI);
+  conectar('saveDebtBtn', 'click', guardarDeudaUI);
   ['debtAmount','debtTerm','debtMonthlyPayment','debtInterestRate'].forEach(function(id){
-    $(id).addEventListener('input', calcularDeudaUI);
+    conectar(id, 'input', calcularDeudaUI);
   });
 
   /* Inversiones y portafolio */
-  $('addInvestmentBtn').addEventListener('click', function(){ abrirInversion(); });
-  $('sellStockBtn').addEventListener('click', function(){ abrirVenta(); });
-  $('addDividendBtn').addEventListener('click', function(){ abrirDividendo(); });
-  $('saveInvestmentBtn').addEventListener('click', guardarInversionUI);
-  $('investmentType').addEventListener('change', actualizarFormularioInversion);
-  $('stockName').addEventListener('change', sugerirTickerUI);
+  conectar('addInvestmentBtn', 'click', function(){ abrirInversion(); });
+  conectar('sellStockBtn', 'click', function(){ abrirVenta(); });
+  conectar('addDividendBtn', 'click', function(){ abrirDividendo(); });
+  conectar('saveInvestmentBtn', 'click', guardarInversionUI);
+  conectar('investmentType', 'change', actualizarFormularioInversion);
+  conectar('stockName', 'change', sugerirTickerUI);
   ['investmentAmount','investmentTerm','investmentRate','stockPrice','stockQuantity','gbmCommission']
-    .forEach(function(id){ $(id).addEventListener('input', calcularInversionUI); });
-  $('saveSaleBtn').addEventListener('click', guardarVentaUI);
+    .forEach(function(id){ conectar(id, 'input', calcularInversionUI); });
+  conectar('saveSaleBtn', 'click', guardarVentaUI);
   ['saleInvestment','salePrice','quantitySold'].forEach(function(id){
-    $(id).addEventListener('input', actualizarVentaUI);
-    $(id).addEventListener('change', actualizarVentaUI);
+    conectar(id, 'input', actualizarVentaUI);
+    conectar(id, 'change', actualizarVentaUI);
   });
-  $('saveDividendBtn').addEventListener('click', guardarDividendoUI);
+  conectar('saveDividendBtn', 'click', guardarDividendoUI);
   ['dividendInvestment','dividendAmount','dividendFrequency','dividendDate'].forEach(function(id){
-    $(id).addEventListener('input', actualizarDividendoUI);
-    $(id).addEventListener('change', actualizarDividendoUI);
+    conectar(id, 'input', actualizarDividendoUI);
+    conectar(id, 'change', actualizarDividendoUI);
   });
   ['invSearch','invClassFilter'].forEach(function(id){
-    $(id).addEventListener('input', function(){ UI.paginaInversiones = 1; renderInversiones(); aplicarPrivacidad(); });
-    $(id).addEventListener('change', function(){ UI.paginaInversiones = 1; renderInversiones(); aplicarPrivacidad(); });
+    conectar(id, 'input', function(){ UI.paginaInversiones = 1; renderInversiones(); aplicarPrivacidad(); });
+    conectar(id, 'change', function(){ UI.paginaInversiones = 1; renderInversiones(); aplicarPrivacidad(); });
   });
-  $('updatePricesBtn').addEventListener('click', abrirPrecios);
-  $('savePricesBtn').addEventListener('click', guardarPreciosUI);
+  conectar('updatePricesBtn', 'click', abrirPrecios);
+  conectar('savePricesBtn', 'click', guardarPreciosUI);
 
   /* Metas */
-  $('calculateGoalBtn').addEventListener('click', calcularMetaUI);
-  $('peopleMinusBtn').addEventListener('click', function(){
+  conectar('calculateGoalBtn', 'click', calcularMetaUI);
+  conectar('peopleMinusBtn', 'click', function(){
     $('goalPeople').value = Math.max(1, gfNum($('goalPeople').value) - 1);
   });
-  $('peoplePlusBtn').addEventListener('click', function(){
+  conectar('peoplePlusBtn', 'click', function(){
     $('goalPeople').value = Math.min(10, gfNum($('goalPeople').value) + 1);
   });
-  $('goalTemplateBtn').addEventListener('click', function(){ abrirMeta(null, true); });
-  $('addGoalBtn').addEventListener('click', function(){ abrirMeta(); });
-  $('saveCalculatedGoalBtn').addEventListener('click', function(){
+  conectar('goalTemplateBtn', 'click', function(){ abrirMeta(null, true); });
+  conectar('addGoalBtn', 'click', function(){ abrirMeta(); });
+  conectar('saveCalculatedGoalBtn', 'click', function(){
     if (!UI.metaCalculada) return;
     abrirMeta();
     $('goalFormName').value = UI.metaCalculada.goalName;
@@ -3354,42 +3383,42 @@ function conectarEventos(){
     $('goalFormMonths').value = Math.round(UI.metaCalculada.targetYears * 12);
     actualizarPreviewMeta();
   });
-  $('saveGoalBtn').addEventListener('click', guardarMetaUI);
+  conectar('saveGoalBtn', 'click', guardarMetaUI);
   ['goalFormAmount','goalFormMonths','goalFormDate','goalPctBase','goalPctPersonal'].forEach(function(id){
-    $(id).addEventListener('input', actualizarPreviewMeta);
-    $(id).addEventListener('change', actualizarPreviewMeta);
+    conectar(id, 'input', actualizarPreviewMeta);
+    conectar(id, 'change', actualizarPreviewMeta);
   });
-  $('goalFormType').addEventListener('change', function(){
+  conectar('goalFormType', 'change', function(){
     if (this.value === 'carro'){ $('goalPctBase').value = 50; $('goalPctPersonal').value = 50; }
     if (this.value === 'vivienda' || this.value === 'emergencia'){ $('goalPctBase').value = 80; $('goalPctPersonal').value = 20; }
     if (this.value === 'viaje'){ $('goalPctBase').value = 0; $('goalPctPersonal').value = 100; }
     actualizarPreviewMeta();
   });
-  $('saveGoalPaymentBtn').addEventListener('click', guardarAbonoMetaUI);
+  conectar('saveGoalPaymentBtn', 'click', guardarAbonoMetaUI);
 
   /* Reportes */
-  $('reportPeriod').addEventListener('change', function(){
+  conectar('reportPeriod', 'change', function(){
     $('customDateRange').style.display = this.value === 'custom' ? 'block' : 'none';
   });
-  $('generateReportBtn').addEventListener('click', generarReporteUI);
+  conectar('generateReportBtn', 'click', generarReporteUI);
 
   /* Ajustes */
   ['cfgPctBase','cfgPctPersonal','cfgPctInversion'].forEach(function(id){
-    $(id).addEventListener('input', actualizarNotaDistribucion);
+    conectar(id, 'input', actualizarNotaDistribucion);
   });
-  $('cfgTienePPR').addEventListener('change', function(){
+  conectar('cfgTienePPR', 'change', function(){
     renderCamposPprAjustes();
     actualizarNotaDistribucion();
   });
   /* Volver a contar DIDI+Nu: limpia el ajuste; al guardar, el
      fondo vuelve a salir de tus inversiones DIDI/Nu. */
-  $('cfgSaldoLiquidoEstimadoBtn').addEventListener('click', function(){
+  conectar('cfgSaldoLiquidoEstimadoBtn', 'click', function(){
     $('cfgSaldoLiquidoReal').value = '';
     $('cfgSaldoLiquidoNota').textContent =
       'Al guardar ajustes, tu fondo volverá a contar solo tus inversiones DIDI+Nu registradas.';
     toast('Ajuste borrado del campo. Guarda ajustes para contar tu DIDI+Nu registrado.', 'info');
   });
-  $('settingsForm').addEventListener('submit', function(ev){
+  conectar('settingsForm', 'submit', function(ev){
     ev.preventDefault();
     var suma = gfNum($('cfgPctBase').value) + gfNum($('cfgPctPersonal').value) + gfNum($('cfgPctInversion').value);
     if (suma !== 100){
@@ -3444,16 +3473,16 @@ function conectarEventos(){
   window.addEventListener('beforeinstallprompt', function(ev){
     ev.preventDefault();
     UI.deferredInstall = ev;
-    $('installBtn').style.display = 'inline-block';
+    if ($('installBtn')) $('installBtn').style.display = 'inline-block';
   });
-  $('installBtn').addEventListener('click', function(){
+  conectar('installBtn', 'click', function(){
     if (!UI.deferredInstall) return;
     UI.deferredInstall.prompt();
     UI.deferredInstall.userChoice.then(function(){ UI.deferredInstall = null; });
   });
   window.addEventListener('appinstalled', function(){
     UI.deferredInstall = null;
-    $('installBtn').style.display = 'none';
+    if ($('installBtn')) $('installBtn').style.display = 'none';
     toast('App instalada. Ya la puedes abrir desde tu pantalla de inicio.', 'success');
   });
 }
@@ -3470,14 +3499,21 @@ function avisosAlAbrir(){
 }
 /* ===== FIN: avisos al abrir ===== */
 
-/* ===== INICIO: arranque de la aplicación ===== */
+/* ===== INICIO: arranque de la aplicación =====
+   Qué hace: carga datos, conecta eventos y muestra la app.
+   Cada bloque va protegido: aunque una parte falle (versiones
+   mezcladas por el caché, un id ausente), la pantalla de
+   «Cargando datos...» nunca se queda pegada y el resto funciona. */
 document.addEventListener('DOMContentLoaded', function(){
-  DB.cargar();
-  UI.privacidad = !!DB.estado.config.privacidad;
-  poblarSelectoresFijos();
-  conectarEventos();
-  $('loadingIndicator').style.display = 'none';
-  $('mainContent').style.display = 'block';
+  intentar('cargar datos locales', function(){
+    DB.cargar();
+    UI.privacidad = !!(DB.estado.config && DB.estado.config.privacidad);
+  });
+  intentar('poblar selectores fijos', poblarSelectoresFijos);
+  intentar('conectar eventos', conectarEventos);
+  /* Mostrar la app pase lo que pase con los bloques anteriores. */
+  if ($('loadingIndicator')) $('loadingIndicator').style.display = 'none';
+  if ($('mainContent')) $('mainContent').style.display = 'block';
   /* Atajos del manifest: ./?tab=investments abre esa sección. */
   var tabInicial = 'accounting';
   try{
@@ -3486,9 +3522,10 @@ document.addEventListener('DOMContentLoaded', function(){
       tabInicial = paramTab;
     }
   }catch(e){ /* sin parámetros: Contabilidad */ }
-  activarTab(tabInicial);
-  avisosAlAbrir();
-  if ('serviceWorker' in navigator){
+  intentar('activar pestaña inicial', function(){ activarTab(tabInicial); });
+  intentar('avisos al abrir', avisosAlAbrir);
+  intentar('registrar service worker', function(){
+    if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.register('sw.js').then(function(registro){
       /* Aviso de nueva versión: sin recargar a la fuerza. */
       registro.addEventListener('updatefound', function(){
@@ -3504,13 +3541,11 @@ document.addEventListener('DOMContentLoaded', function(){
     }).catch(function(e){
       console.warn('Service worker no registrado:', e);
     });
-    var btnRecargar = $('updateReloadBtn');
-    if (btnRecargar) btnRecargar.addEventListener('click', function(){ window.location.reload(); });
-    var btnDespues = $('updateDismissBtn');
-    if (btnDespues) btnDespues.addEventListener('click', function(){
-      $('updateBanner').hidden = true;
+    conectar('updateReloadBtn', 'click', function(){ window.location.reload(); });
+    conectar('updateDismissBtn', 'click', function(){
+      if ($('updateBanner')) $('updateBanner').hidden = true;
     });
-  }
+  });
 });
 /* ===== FIN: arranque de la aplicación ===== */
 

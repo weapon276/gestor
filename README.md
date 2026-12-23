@@ -404,3 +404,70 @@ y vuelve a abrirla; debe salir el aviso de nueva versión). Como último
 recurso, borrar los datos del sitio en el navegador **solo con un respaldo
 JSON exportado antes**, porque tus datos viven en ese navegador y se
 perderían.
+
+## 🔄 Actualización 2026-12-19 — v9: dividendos y renta fija por fecha de registro
+
+La app ya no muestra como cobrado dinero que aún no cobras:
+
+- **Dividendos cobrados:** solo pagos registrados con fecha entre tu
+  compra y hoy. Los de fecha futura quedan **programados** y los
+  anteriores a tu compra **no cuentan**; ninguno de los dos suma en
+  cobrados ni en rendimiento. Los históricos de posiciones ya cerradas
+  cuentan como cobrados y se etiquetan como históricos.
+- **Dividendos estimados:** solo para **lo que falta del año**,
+  prorrateados por días restantes y frecuencia de pago, con el yield
+  que tú capturaste por posición. Etiquetados «estimado, aún no
+  cobrado» y fuera del rendimiento.
+- **Renta fija devengada:** cada inversión devenga solo desde su fecha
+  de registro: `monto × ((1 + tasa/365)^min(días, plazo) − 1)`, menos
+  ISR proporcional (0.5%). La ganancia que traía tu hoja de Sheets ya
+  no se toma como cobrada; lo que ganarías al vencimiento se muestra
+  aparte como proyectado. Sin tasa/plazo no se estima nada.
+- El **fondo de emergencia DIDI+Nu** se valúa con esta misma regla, así
+  que baja a su valor real devengado y el faltante para tu meta sube en
+  consecuencia: no es que hayas perdido dinero, es que antes contaba
+  ganancia que todavía no cobrabas.
+- Caché `gestor-financiero-v9` y referencias `?v=9`. Para aplicar: sube
+  el código nuevo a GitHub y recarga con **Ctrl+Shift+R**, sin
+  reimportar tus datos.
+
+## 🔄 Actualización 2026-12-23 — v10: resumen corto y detalle en modales
+
+La PWA ya no es una página infinita por sección. Cada pestaña muestra
+solo un resumen corto (KPIs y lo importante) y botones grandes de
+acceso con un dato en vivo; el detalle se abre en un modal tipo hoja
+(bottom sheet en celular, modal centrado amplio en tablet/computadora),
+igual que el checklist de despensa:
+
+- **Contabilidad:** KPIs + ciclo de tarjeta 22/9. Botones: Bolsas
+  50/30/20, Liquidez y emergencia, Desglose por año, Consejos,
+  Déficit/superávit y gráficas, Transacciones, Presupuestos y
+  recurrentes, Deudas e Historial de pagos.
+- **Inversiones:** KPIs. Botones: Distribución y rendimiento,
+  Mis inversiones, Ventas y Dividendos.
+- **Portafolio:** KPIs + Actualizar precios. Botones: Detalle por
+  posición, Composición, Evolución y Concentración/detalle por clase.
+- **Presupuesto:** última distribución. Botones: Historial de
+  distribuciones, Mi despensa (checklist completo en su modal) y
+  Consejos de inversión.
+- **Plan de Ahorro:** metas activas y avance. Botones: Nueva
+  meta/calculadora y Mis metas.
+- **Reportes:** alertas críticas si hay. Botones: Generar reporte,
+  Alertas, Consejos completo, Desglose por año, Análisis financiero
+  completo, Dónde reducir gastos, Análisis avanzado y Supervivencia.
+- **Ajustes:** Tarjeta y nómina, Distribución/PPR/emergencia,
+  Privacidad y datos e Importar/exportar respaldo. Los dos modales
+  de ajustes comparten el mismo formulario y guardado de siempre.
+
+Las hojas se cierran con la X, tocando fuera o con ESC (por capas:
+primero el formulario abierto encima, luego la hoja), el fondo no se
+desplaza, el foco regresa al botón que la abrió y las gráficas se
+redibujan al ancho del modal al abrir. Nada se perdió: son las mismas
+tarjetas, ids, cálculos y datos de la v9, solo reorganizados. La
+barra inferior, el botón ＋ y sus acciones rápidas se conservan; la
+acción rápida de despensa abre directo su modal.
+
+- Caché `gestor-financiero-v10` y referencias `?v=10`. Para aplicar:
+  sube el código nuevo a GitHub y recarga con **Ctrl+Shift+R** (en
+  celular cierra la app instalada y vuelve a abrirla), sin reimportar
+  tus datos.

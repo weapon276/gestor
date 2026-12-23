@@ -30,7 +30,9 @@ var UI = {
   deferredInstall: null,
   despensaBusqueda: '',
   despensaFiltroEstado: 'todos',
-  despensaFiltroCategoria: 'todas'
+  despensaFiltroCategoria: 'todas',
+  pilaModales: [],
+  focoPrevioModal: {}
 };
 var ETIQUETAS_COLECCION = {
   inversiones:'Inversiones', transacciones:'Transacciones', ventas:'Ventas',
@@ -172,26 +174,59 @@ function toast(mensaje, tipo){
   caja.appendChild(div);
   setTimeout(function(){ div.remove(); }, 4200);
 }
-function abrirModal(id){
+/* --- INICIO: abrir/cerrar modal con pila y foco (v10) ---
+   Qué hace: recuerda qué botón abrió cada modal para devolverle
+   el foco al cerrar, pone el foco inicial en la X, bloquea el
+   scroll del fondo mientras haya un modal abierto y, al abrir
+   una hoja con gráficas, pide reflow para que Highcharts use el
+   ancho real del modal (no el de cuando estaba oculto). La pila
+   permite ESC por capas: primero el formulario, luego la hoja. */
+function abrirModal(id, elementoFoco){
   var m = $(id); if (!m) return;
+  if (!m.classList.contains('open')){
+    UI.focoPrevioModal[id] = elementoFoco || document.activeElement || null;
+    UI.pilaModales = UI.pilaModales.filter(function(x){ return x !== id; });
+    UI.pilaModales.push(id);
+  }
   m.classList.add('open');
   document.body.style.overflow = 'hidden';
   document.body.classList.add('modal-open');
+  var cerrar = m.querySelector('.close-modal');
+  if (cerrar && cerrar.focus) cerrar.focus();
+  if (typeof requestAnimationFrame === 'function'){
+    requestAnimationFrame(function(){ intentar('reflow al abrir modal', reflowGraficas); });
+  }
 }
 function cerrarModal(modal){
   if (typeof modal === 'string') modal = $(modal);
   if (!modal) return;
+  var estabaAbierto = modal.classList.contains('open');
   modal.classList.remove('open');
+  UI.pilaModales = UI.pilaModales.filter(function(x){ return x !== modal.id; });
   if (!document.querySelector('.modal.open')){
     document.body.style.overflow = '';
     document.body.classList.remove('modal-open');
   }
+  var previo = UI.focoPrevioModal[modal.id];
+  delete UI.focoPrevioModal[modal.id];
+  if (estabaAbierto && previo && previo.focus &&
+      document.body.contains(previo)){
+    previo.focus();
+  }
+}
+function cerrarModalSuperior(){
+  var id = UI.pilaModales[UI.pilaModales.length - 1];
+  if (id) cerrarModal(id);
+  else cerrarTodosModales();
 }
 function cerrarTodosModales(){
   document.querySelectorAll('.modal.open').forEach(function(m){ m.classList.remove('open'); });
+  UI.pilaModales = [];
+  UI.focoPrevioModal = {};
   document.body.style.overflow = '';
   document.body.classList.remove('modal-open');
 }
+/* --- FIN: abrir/cerrar modal con pila y foco --- */
 function confirmar(titulo, mensaje, callback){
   setText('confirmModalTitle', titulo);
   setText('confirmModalMessage', mensaje);
@@ -281,6 +316,7 @@ function refrescarTodo(){
   intentar('render Metas', renderMetas);
   intentar('render Reportes', renderReportes);
   intentar('render Ajustes', renderAjustes);
+  intentar('resúmenes de acceso', renderResumenesAcceso);
   intentar('aplicar privacidad', aplicarPrivacidad);
 }
 /* ===== FIN: refrescarTodo ===== */
@@ -854,9 +890,13 @@ function renderInversiones(){
   var e = DB.estado;
   var activas = e.inversiones.filter(function(i){ return i.status === 'active'; });
   var totalInvertido = activas.reduce(function(s,i){ return s + gfNum(i.amount); }, 0);
-  var ganancias = activas.reduce(function(s,i){ return s + gfNum(i.earnings); }, 0);
-  var isr = activas.reduce(function(s,i){ return s + gfNum(i.isr); }, 0);
-  var dividendos = e.dividendos.reduce(function(s,d){ return s + gfNum(d.dividendAmount); }, 0);
+  /* Ganancias por fecha de registro (v9): solo lo devengado de
+     renta fija a hoy, con su ISR proporcional. La ganancia que
+     traía la hoja de Sheets ya no se muestra como cobrada. */
+  var analisisKpi = gfAnalisisPortafolio(e);
+  var ganancias = analisisKpi.rentaFija.devengado;
+  var isr = analisisKpi.rentaFija.isrDevengado;
+  var dividendos = analisisKpi.totalDividends;
   setMoney('totalInvested', totalInvertido);
   setMoney('grossEarnings', ganancias);
   setMoney('taxWithheld', isr);
@@ -880,7 +920,7 @@ function renderInversiones(){
      ganancia de renta fija). El detalle por posición está en
      la pestaña Portafolio. Sin precios capturados, la plusvalía
      GBM es 0 y eso es correcto: se avisa bajo la gráfica. */
-  var analisisInv = gfAnalisisPortafolio(e);
+  var analisisInv = analisisKpi;
   var rendimientoClases = ordenClases.map(function(clase){
     var interna = clase === 'Renta fija' ? 'Fija' : clase;
     return analisisInv.composicion.find(function(c){ return c.clase === interna; }) || null;
@@ -894,8 +934,8 @@ function renderInversiones(){
       data: rendimientoClases.map(function(c){ return Math.round(c.plusvaliaPct * 100) / 100; })}]});
   var sinPrecio = analisisInv.posiciones.some(function(p){ return p.sinPrecioActual; });
   setText('performanceByTypeNote', sinPrecio
-    ? 'ℹ️ La plusvalía GBM se ve en 0 porque aún no capturas precios actuales: usa «Actualizar precios de hoy» en Portafolio. La renta fija ya incluye su ganancia.'
-    : 'ℹ️ Plusvalía por clase con los precios que capturaste. El detalle por posición está en Portafolio.');
+    ? 'ℹ️ La plusvalía GBM se ve en 0 porque aún no capturas precios actuales: usa «Actualizar precios de hoy» en Portafolio. La renta fija solo incluye lo devengado desde que registraste cada inversión (' + fmtMXN(analisisInv.rentaFija.devengado) + '), no la ganancia proyectada de tu hoja.'
+    : 'ℹ️ Plusvalía por clase con los precios que capturaste. La renta fija solo incluye lo devengado desde el registro de cada inversión; lo proyectado al vencimiento va aparte. El detalle por posición está en Portafolio.');
 
   var busqueda = ($('invSearch').value || '').toLowerCase();
   var clase = $('invClassFilter').value || 'all';
@@ -912,11 +952,24 @@ function renderInversiones(){
     var estado = i.status === 'active' ? '<span class="badge badge-active">Activa</span>'
       : i.status === 'sold' ? '<span class="badge badge-sold">Vendida</span>'
       : '<span class="badge badge-inactive">Inactiva</span>';
-    var dividendo = i.stockName
-      ? (i.paysDividend ? '💎 ' + etiquetaFrecuencia(i.dividendFrequency) +
+    /* Renta fija: devengado por fecha de registro (v9), con días
+       transcurridos/plazo y proyectado al vencimiento aparte. */
+    var dividendo;
+    if (i.stockName){
+      dividendo = esc(i.paysDividend ? '💎 ' + etiquetaFrecuencia(i.dividendFrequency) +
           (gfNum(i.yieldPct) > 0 ? ' · ' + gfNum(i.yieldPct) + '%' : '')
-        : 'No paga')
-      : '—';
+        : 'No paga');
+    } else if (i.status === 'active'){
+      var dev = gfRentaFijaDevengada(i);
+      dividendo = dev.sinDatos
+        ? '🛡️ Sin tasa/plazo: no se estima ganancia'
+        : '🛡️ Devengado ' + fmtMXN(dev.devengado) +
+          '<div class="small muted">' + dev.diasDevengados + ' de ' + dev.plazo +
+          ' días desde el registro · al vencimiento ganarías ' +
+          fmtMXN(dev.proyectadoVencimiento) + ' (proyectado, aún no cobrado)</div>';
+    } else {
+      dividendo = '—';
+    }
     return '<tr>' + celda('Fecha', esc(i.date)) +
       celda('Tipo', esc(etiquetaTipoInversion(i.type))) +
       celda('Activo / Clase', i.stockName ? '<strong>' + esc(i.stockName) + '</strong> ' + badgeClase(i.assetClass) : '—') +
@@ -924,7 +977,7 @@ function renderInversiones(){
       celda('Monto', fmtMXN(i.amount), 'money') +
       celda('Cantidad', gfNum(i.quantity) || '—') +
       celda('Precio compra', gfNum(i.stockPrice) ? fmtMXN(i.stockPrice) : '—', 'money') +
-      celda('Dividendo', esc(dividendo)) + celda('Estado', estado) +
+      celda('Dividendo / Devengado', dividendo) + celda('Estado', estado) +
       '<td data-label="Acciones"><button class="btn btn-primary btn-sm" data-accion="editar-inversion" data-id="' + esc(i.id) + '" type="button">✏️</button>' +
       (i.stockName && i.status === 'active'
         ? '<button class="btn btn-warning btn-sm" data-accion="vender-inversion" data-id="' + esc(i.id) + '" type="button">💰</button>' +
@@ -963,16 +1016,39 @@ function renderInversiones(){
     .sort(function(a,b){ return String(b.dividendDate).localeCompare(String(a.dividendDate)); });
   var pagDividendos = paginar(dividendosOrdenados, UI.paginaDividendos, UI.porPagina);
   UI.paginaDividendos = pagDividendos.pagina;
+  /* Estado por fecha (v9): cobrado, histórico, programado o no
+     cuenta por ser anterior a la compra. Solo cobrados e
+     históricos suman en el total. */
+  var resumenDiv = analisisKpi.dividendosResumen;
+  var etiquetaEstadoDiv = {
+    cobrado:'✅ Cobrado', historico:'✅ Cobrado (histórico)',
+    programado:'🗓️ Programado (aún no cobrado)',
+    antes_de_compra:'⚠️ No cuenta (antes de tu compra)',
+    sin_fecha:'⚠️ Sin fecha'
+  };
+  setText('dividendsNote',
+    'Cobrados: ' + fmtMXN(resumenDiv.cobrados) + ' (' + resumenDiv.conteoCobrados +
+    ' pagos con fecha desde tu compra hasta hoy' +
+    (resumenDiv.conteoHistoricos > 0
+      ? ', incluidos ' + resumenDiv.conteoHistoricos + ' históricos de posiciones ya cerradas' : '') +
+    ').' +
+    (resumenDiv.conteoProgramados > 0
+      ? ' Programados a futuro: ' + fmtMXN(resumenDiv.programados) + ' (aún no cobrados, no suman).' : '') +
+    (resumenDiv.conteoExcluidos > 0
+      ? ' Excluidos por ser anteriores a tu compra: ' + fmtMXN(resumenDiv.excluidosAntesCompra) + '.' : ''));
   $('dividendsTableBody').innerHTML = pagDividendos.items.length ? pagDividendos.items
     .map(function(d){
+      var estadoDiv = resumenDiv.estadoPorId[String(d.id)] || 'cobrado';
       return '<tr>' + celda('Fecha', esc(d.dividendDate)) +
         celda('Activo', esc(tickerDe(d.investmentId))) +
-        celda('Monto', fmtMXN(d.dividendAmount), 'money positive') +
+        celda('Monto', fmtMXN(d.dividendAmount),
+          'money ' + (estadoDiv === 'cobrado' || estadoDiv === 'historico' ? 'positive' : 'neutral')) +
+        celda('Estado', esc(etiquetaEstadoDiv[estadoDiv] || estadoDiv)) +
         celda('Yield', gfNum(d.yieldPercentage) ? gfNum(d.yieldPercentage) + '%' : '—') +
         celda('Frecuencia', esc(etiquetaFrecuencia(d.frequency))) +
         '<td data-label="Acciones"><button class="btn btn-primary btn-sm" data-accion="editar-dividendo" data-id="' + esc(d.id) + '" type="button">✏️</button>' +
         '<button class="btn btn-danger btn-sm" data-accion="borrar-dividendo" data-id="' + esc(d.id) + '" type="button">🗑️</button></td></tr>';
-    }).join('') : '<tr><td colspan="6" class="empty-state">Sin dividendos cobrados.</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="empty-state">Sin dividendos registrados.</td></tr>';
   renderPaginacion('dividendsPagination', pagDividendos.pagina, pagDividendos.totalPaginas, function(n){
     UI.paginaDividendos = n; renderInversiones(); aplicarPrivacidad();
   });
@@ -990,7 +1066,9 @@ function renderPortafolio(){
   $('portfolioReturnPct').className = 'kpi-value ' + claseSigno(a.plusvaliaPct);
   setText('portfolioROI', fmtPct(a.returnPercentage));
   setText('diversificationScore', a.diversificationScore + '/100');
-  setMoney('portfolioDivYear', a.dividendoAnualEstimado);
+  /* Estimado prorrateado a lo que falta del año (v9), etiquetado
+     como aún no cobrado en la tarjeta; no suma en rendimiento. */
+  setMoney('portfolioDivYear', a.dividendoEstimadoRestoAnio);
   setText('lastPriceUpdate', a.ultimaActualizacionPrecios
     ? 'Última actualización de precios: ' + new Date(a.ultimaActualizacionPrecios).toLocaleString('es-MX')
     : 'Sin actualización registrada todavía. Captura los precios de hoy para ver la plusvalía real.');
@@ -1027,7 +1105,19 @@ function renderPortafolio(){
           '<div class="concentration-bar"><div class="concentration-fill ' + nivel + '" style="width:' + Math.min(100, pct) + '%;"></div></div></div>';
       }).join('') +
       '<p class="small muted" style="margin-top:10px;">Dividendos cobrados: ' + fmtMXN(a.totalDividends) +
-      ' · Ganancia por ventas: ' + fmtMXN(a.gananciaVentas) + '</p>'
+      ' (solo pagos desde tu compra hasta hoy)' +
+      (a.dividendosResumen.conteoProgramados > 0
+        ? ' · Programados: ' + fmtMXN(a.dividendosResumen.programados) + ' (aún no cobrados)' : '') +
+      (a.dividendosResumen.conteoExcluidos > 0
+        ? ' · Excluidos antes de tu compra: ' + fmtMXN(a.dividendosResumen.excluidosAntesCompra) : '') +
+      ' · Estimado resto del año: ' + fmtMXN(a.dividendoEstimadoRestoAnio) +
+      ' (estimado, aún no cobrado)' +
+      ' · Ganancia por ventas: ' + fmtMXN(a.gananciaVentas) + '</p>' +
+      '<p class="small muted">Renta fija: llevas devengados ' + fmtMXN(a.rentaFija.devengado) +
+      ' desde que registraste cada inversión; al vencimiento de todos los plazos ganarías ' +
+      fmtMXN(a.rentaFija.proyectadoVencimiento) + ' (proyectado, aún no cobrado). ' +
+      'La ganancia que traía tu hoja (' + fmtMXN(a.rentaFija.earningsImportado) +
+      ') ya no se toma como cobrada.</p>'
     : '<p class="muted">Sin posiciones GBM activas. Registra compras para ver concentración y diversificación.</p>';
 
   $('positionsTableBody').innerHTML = a.posiciones.length ? a.posiciones.map(function(p){
@@ -1042,8 +1132,11 @@ function renderPortafolio(){
       celda('Plusvalía %', fmtPct(p.plusvaliaPct), claseSigno(p.plusvaliaPct)) +
       celda('Dividendo', p.paysDividend ? '💎 ' + etiquetaFrecuencia(p.dividendFrequency) +
         (p.yieldPct > 0 ? ' · ' + p.yieldPct + '%' : '') +
-        '<div class="small muted">cobrados ' + fmtMXN(p.dividendosCobrados) + '</div>' : 'No paga') +
-      celda('Próximo est.', p.proximoDividendoEstimado > 0 ? fmtMXN(p.proximoDividendoEstimado) : '—', 'money') + '</tr>';
+        '<div class="small muted">cobrados ' + fmtMXN(p.dividendosCobrados) +
+        (p.dividendosProgramados > 0 ? ' · programados ' + fmtMXN(p.dividendosProgramados) : '') +
+        '<br>estimado resto del año ' + fmtMXN(p.dividendoEstimadoRestoAnio) +
+        ' (aún no cobrado)</div>' : 'No paga') +
+      celda('Próximo pago est. (no cobrado)', p.proximoDividendoEstimado > 0 ? fmtMXN(p.proximoDividendoEstimado) : '—', 'money') + '</tr>';
   }).join('') : '<tr><td colspan="10" class="empty-state">Sin posiciones. Agrega compras GBM en Inversiones.</td></tr>';
 
   $('portfolioDetailTableBody').innerHTML = a.composicion.length ? a.composicion.map(function(c){
@@ -1622,16 +1715,18 @@ function resumenDatosHTML(){
 }
 function renderAjustes(){
   var cfg = DB.estado.config;
-  $('cfgCorteDia').value = cfg.corteDia;
-  $('cfgPagoDia').value = cfg.pagoDia;
-  $('cfgFrecuenciaNomina').value = cfg.frecuenciaNomina;
-  $('cfgMesesEmergencia').value = cfg.mesesEmergencia;
+  /* Guardas v10: si un campo opcional no existe (versiones
+     mezcladas), se omite y el resto de Ajustes sigue vivo. */
+  if ($('cfgCorteDia')) $('cfgCorteDia').value = cfg.corteDia;
+  if ($('cfgPagoDia')) $('cfgPagoDia').value = cfg.pagoDia;
+  if ($('cfgFrecuenciaNomina')) $('cfgFrecuenciaNomina').value = cfg.frecuenciaNomina;
+  if ($('cfgMesesEmergencia')) $('cfgMesesEmergencia').value = cfg.mesesEmergencia;
   /* Ajuste saldo DIDI+Nu opcional: vacío = contar DIDI/Nu. */
-  $('cfgSaldoLiquidoReal').value =
+  if ($('cfgSaldoLiquidoReal')) $('cfgSaldoLiquidoReal').value =
     (cfg.saldoLiquidoReal === null || cfg.saldoLiquidoReal === undefined)
       ? '' : cfg.saldoLiquidoReal;
   var liq = gfLiquidez(DB.estado);
-  $('cfgSaldoLiquidoNota').textContent =
+  if ($('cfgSaldoLiquidoNota')) $('cfgSaldoLiquidoNota').textContent =
     (cfg.saldoLiquidoReal === null || cfg.saldoLiquidoReal === undefined)
       ? 'Ahora tu fondo cuenta solo tus inversiones DIDI+Nu registradas: ' +
         fmtMXN(liq.fondoDidiNu) + ' (DIDI ' + fmtMXN(liq.fondoDidi) +
@@ -1641,13 +1736,13 @@ function renderAjustes(){
         '. Ese monto manda como fondo contado (registrado en inversiones: ' +
         fmtMXN(liq.fondoDidiNu) + ').';
   /* PPR opcional: interruptor + % solo cuando está encendido. */
-  $('cfgTienePPR').checked = tienePPR();
+  if ($('cfgTienePPR')) $('cfgTienePPR').checked = tienePPR();
   renderCamposPprAjustes();
-  $('cfgPctBase').value = cfg.distribucion.base;
-  $('cfgPctPersonal').value = cfg.distribucion.personal;
-  $('cfgPctInversion').value = cfg.distribucion.inversion;
+  if ($('cfgPctBase')) $('cfgPctBase').value = cfg.distribucion.base;
+  if ($('cfgPctPersonal')) $('cfgPctPersonal').value = cfg.distribucion.personal;
+  if ($('cfgPctInversion')) $('cfgPctInversion').value = cfg.distribucion.inversion;
   actualizarNotaDistribucion();
-  $('dataSummary').innerHTML = '<h4>Datos guardados en este navegador</h4>' + resumenDatosHTML();
+  if ($('dataSummary')) $('dataSummary').innerHTML = '<h4>Datos guardados en este navegador</h4>' + resumenDatosHTML();
 }
 /* --- INICIO: renderCamposPprAjustes — % PPR solo si tiene PPR ---
    Qué hace: crea los campos de % PPR y % Nu/GBM únicamente con
@@ -1655,7 +1750,7 @@ function renderAjustes(){
 function renderCamposPprAjustes(){
   var caja = $('cfgPprFields');
   if (!caja) return;
-  if (!$('cfgTienePPR').checked){ caja.innerHTML = ''; return; }
+  if (!$('cfgTienePPR') || !$('cfgTienePPR').checked){ caja.innerHTML = ''; return; }
   var dist = DB.estado.config.distribucion;
   caja.innerHTML = '<div class="form-row">' +
     '<div class="form-group"><label for="cfgPctPpr">De la nómina a PPR</label>' +
@@ -1668,6 +1763,8 @@ function renderCamposPprAjustes(){
 }
 /* --- FIN: renderCamposPprAjustes --- */
 function actualizarNotaDistribucion(){
+  if (!$('cfgPctBase') || !$('cfgPctPersonal') || !$('cfgPctInversion') ||
+      !$('cfgDistribucionNota')) return;
   var suma = gfNum($('cfgPctBase').value) + gfNum($('cfgPctPersonal').value) + gfNum($('cfgPctInversion').value);
   var texto = 'Base + personales + inversión = ' + suma + '% (debe ser 100%). ';
   var ok = suma === 100;
@@ -1719,20 +1816,32 @@ function calcularInversionUI(){
     setText('calculatedTax', fmtMXN(0));
     setText('calculatedEarnings', 'Según precio de mercado');
     setText('calculatedNet', 'Según precio de mercado');
+    setText('calculatedMaturity', 'Según precio de mercado');
     setText('calculatedCommission', fmtMXN(comision));
     $('compoundInterestInfo').style.display = 'none';
     return;
   }
-  var plazo = gfNum($('investmentTerm').value) || 365;
+  /* Vista previa por fecha de registro (v9): devengado a hoy
+     según la fecha capturada y proyectado al vencimiento aparte;
+     ya no se presenta el plazo completo como ya ganado. */
+  var plazo = gfNum($('investmentTerm').value);
   var tasa = gfNum($('investmentRate').value);
-  var c = gfInteresCompuesto(monto, tasa, plazo);
-  setText('calculatedTax', fmtMXN(c.isr));
-  setText('calculatedEarnings', fmtMXN(c.earnings));
-  setText('calculatedNet', fmtMXN(c.netEarnings));
+  var fechaRegistro = $('investmentDate').value || gfHoy();
+  var dev = gfRentaFijaDevengada({amount:monto, rate:tasa, term:plazo, date:fechaRegistro});
+  var c = gfInteresCompuesto(monto, tasa, plazo || 365);
+  setText('calculatedTax', fmtMXN(dev.isrDevengado));
+  setText('calculatedEarnings', dev.sinDatos
+    ? 'Sin tasa/plazo: no se estima'
+    : fmtMXN(dev.devengado) + ' (' + dev.diasDevengados + ' de ' + dev.plazo + ' días)');
+  setText('calculatedNet', fmtMXN(dev.netoDevengado));
+  setText('calculatedMaturity', dev.sinDatos
+    ? 'Sin tasa/plazo: no se estima'
+    : fmtMXN(dev.proyectadoVencimiento) + ' brutos · ' +
+      fmtMXN(dev.netoVencimiento) + ' netos (proyectado, aún no cobrado)');
   setText('calculatedCommission', fmtMXN(0));
-  $('compoundInterestInfo').style.display = monto > 0 && tasa > 0 ? 'block' : 'none';
+  $('compoundInterestInfo').style.display = monto > 0 && tasa > 0 && plazo > 0 ? 'block' : 'none';
   setText('dailyRate', c.dailyRate.toFixed(4) + '%');
-  setText('compoundFinalAmount', fmtMXN(c.finalAmount));
+  setText('compoundFinalAmount', fmtMXN(dev.valorVencimiento));
   setText('effectiveAnnualRate', c.effectiveAnnualRate.toFixed(2) + '%');
 }
 function abrirInversion(id){
@@ -1772,7 +1881,11 @@ function guardarInversionUI(){
   }
   var plazo = gfNum($('investmentTerm').value);
   var tasa = gfNum($('investmentRate').value);
-  var calculo = esGBM ? {earnings:0, isr:0} : gfInteresCompuesto(monto, tasa, plazo || 365);
+  /* earnings/isr guardados = proyectado al vencimiento, solo como
+     referencia: el valor y lo cobrado se recalculan siempre por
+     fecha de registro (v9), nunca se suma este campo tal cual. */
+  var calculo = esGBM ? {earnings:0, isr:0}
+    : gfInteresCompuesto(monto, tasa, plazo);
   var comisionRate = esGBM ? gfNum($('gbmCommission').value) : 0;
   var registro = gfNormalizarInversion({
     id: $('investmentId').value || undefined,
@@ -2419,8 +2532,21 @@ function actualizarDividendoUI(){
   var inv = DB.buscar('inversiones', $('dividendInvestment').value);
   var monto = gfNum($('dividendAmount').value);
   if (!inv){ setText('dividendPurchaseDate', '--'); return; }
+  /* Acumulado solo cobrado (v9): entre la compra y hoy. */
   var acumulado = DB.estado.dividendos.filter(function(d){ return String(d.investmentId) === String(inv.id); })
-    .reduce(function(s,d){ return s + gfNum(d.dividendAmount); }, 0);
+    .reduce(function(s,d){
+      var clase = gfClasificarDividendo(d, inv);
+      return s + ((clase === 'cobrado' || clase === 'historico') ? gfNum(d.dividendAmount) : 0);
+    }, 0);
+  var fechaDiv = $('dividendDate').value;
+  var claseCapturada = fechaDiv
+    ? gfClasificarDividendo({dividendDate:fechaDiv}, inv) : '';
+  setText('dividendDateNote',
+    claseCapturada === 'programado'
+      ? '🗓️ Fecha futura: quedará programado y no contará como cobrado hasta que llegue la fecha.'
+      : claseCapturada === 'antes_de_compra'
+        ? '⚠️ Esta fecha es anterior a tu compra (' + inv.date + '): no contará como dividendo cobrado de esta posición.'
+        : '✅ Fecha desde tu compra hasta hoy: contará como dividendo cobrado.');
   var frecuencia = $('dividendFrequency').value;
   var pagosAnio = {mensual:12, trimestral:4, semestral:2, anual:1}[frecuencia] || 1;
   var meses = 12 / pagosAnio;
@@ -2461,7 +2587,13 @@ function guardarDividendoUI(){
   }));
   cerrarModal('dividendModal');
   refrescarTodo();
-  toast('Dividendo registrado.', 'success');
+  var claseGuardada = gfClasificarDividendo({dividendDate:$('dividendDate').value}, inv);
+  toast(claseGuardada === 'programado'
+      ? 'Dividendo programado: aún no cuenta como cobrado.'
+      : claseGuardada === 'antes_de_compra'
+        ? 'Dividendo guardado, pero no cuenta como cobrado: es anterior a tu compra.'
+        : 'Dividendo cobrado registrado.',
+    claseGuardada === 'cobrado' ? 'success' : 'warning');
 }
 /* ===== FIN: formularios — venta y dividendo ===== */
 
@@ -2798,6 +2930,12 @@ function mostrarVistaPreviaImportacion(resultado, origen){
     .map(function(c){ return ETIQUETAS_COLECCION[c] || c; }).join(', ');
   $('importPreview').innerHTML = '<div class="alert alert-success"><span>✅ Vista previa (' + esc(origen) +
     '): verifica los conteos y las sumas contra Google Sheets antes de importar.</span></div>' +
+    (UI.importPresentes.indexOf('inversiones') >= 0 || UI.importPresentes.indexOf('dividendos') >= 0
+      ? '<div class="alert alert-warning"><span>ℹ️ La ganancia de renta fija de tu hoja <strong>no se toma tal cual</strong>: ' +
+        'la app la recalcula devengada desde la fecha de registro de cada inversión, con su tasa y plazo, ' +
+        'y lo proyectado al vencimiento se muestra aparte. Los dividendos solo cuentan como cobrados si su fecha ' +
+        'está entre tu compra y hoy; los futuros quedan programados.</span></div>'
+      : '') +
     (totalDuplicados > 0
       ? '<div class="alert alert-warning"><span>⚠️ Se detectaron <strong>' + totalDuplicados +
         '</strong> fila(s) duplicadas dentro del archivo; se importará una sola vez cada registro.</span></div>'
@@ -2925,7 +3063,16 @@ function generarReporteUI(){
       '<tr><td>Valor actual</td><td>' + fmtMXN(a.portfolioValue) + '</td></tr>' +
       '<tr><td>Capital invertido</td><td>' + fmtMXN(a.totalInvested) + '</td></tr>' +
       '<tr><td>Plusvalía</td><td>' + fmtMXN(a.plusvalia) + ' (' + fmtPct(a.plusvaliaPct) + ')</td></tr>' +
-      '<tr><td>Dividendos cobrados</td><td>' + fmtMXN(a.totalDividends) + '</td></tr>' +
+      '<tr><td>Dividendos cobrados (desde la compra hasta hoy)</td><td>' + fmtMXN(a.totalDividends) + '</td></tr>' +
+      (a.dividendosResumen.conteoProgramados > 0
+        ? '<tr><td>Dividendos programados (aún no cobrados)</td><td>' + fmtMXN(a.dividendosResumen.programados) + '</td></tr>' : '') +
+      (a.dividendosResumen.conteoExcluidos > 0
+        ? '<tr><td>Dividendos excluidos (antes de la compra)</td><td>' + fmtMXN(a.dividendosResumen.excluidosAntesCompra) + '</td></tr>' : '') +
+      '<tr><td>Dividendos estimados resto del año (aún no cobrados)</td><td>' + fmtMXN(a.dividendoEstimadoRestoAnio) + '</td></tr>' +
+      '<tr><td>Renta fija devengada desde el registro</td><td>' + fmtMXN(a.rentaFija.devengado) +
+        ' (ISR devengado ' + fmtMXN(a.rentaFija.isrDevengado) + ')</td></tr>' +
+      '<tr><td>Renta fija proyectada al vencimiento (aún no cobrada)</td><td>' +
+        fmtMXN(a.rentaFija.proyectadoVencimiento) + '</td></tr>' +
       '<tr><td>Rendimiento total</td><td>' + fmtMXN(a.totalReturn) + ' (' + fmtPct(a.returnPercentage) + ')</td></tr>' +
       '</tbody></table>';
     html += '<h2>Posiciones</h2><table><thead><tr><th>Activo</th><th>Clase</th><th>Cantidad</th>' +
@@ -2934,7 +3081,10 @@ function generarReporteUI(){
         return '<tr><td>' + esc(p.ticker) + '</td><td>' + esc(p.assetClass) + '</td><td>' + p.quantity + '</td>' +
           '<td>' + fmtMXN(p.averageCost) + '</td><td>' + fmtMXN(p.currentPrice) + '</td>' +
           '<td>' + fmtMXN(p.currentValue) + '</td><td>' + fmtMXN(p.plusvalia) + ' (' + fmtPct(p.plusvaliaPct) + ')</td>' +
-          '<td>' + (p.paysDividend ? etiquetaFrecuencia(p.dividendFrequency) : 'No paga') + '</td></tr>';
+          '<td>' + (p.paysDividend ? etiquetaFrecuencia(p.dividendFrequency) +
+            ' · cobrados ' + fmtMXN(p.dividendosCobrados) +
+            ' · estimado resto del año ' + fmtMXN(p.dividendoEstimadoRestoAnio) +
+            ' (aún no cobrado)' : 'No paga') + '</td></tr>';
       }).join('') || '<tr><td colspan="8">Sin posiciones</td></tr>') + '</tbody></table>';
     var inversionesPeriodo = e.inversiones.filter(function(i){ return i.date >= inicio && i.date <= fin; });
     html += '<h2>Compras del periodo</h2><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Activo</th><th>Monto</th><th>Estado</th></tr></thead><tbody>' +
@@ -3169,8 +3319,7 @@ function conectarAccionRapida(){
       else if (accion === 'precios') abrirPrecios();
       else if (accion === 'despensa'){
         activarTab('budget');
-        var tarjeta = $('despensaCard');
-        if (tarjeta) tarjeta.scrollIntoView({behavior:'smooth', block:'start'});
+        abrirModal('sheetDespensa');
       }
     });
   });
@@ -3192,11 +3341,128 @@ function conectarAvisoConexion(){
 }
 /* ===== FIN: aviso sin conexión ===== */
 
+/* ===== INICIO: accesos a detalle en modales hoja (v10) =====
+   Qué hace: cada botón .acceso-card abre su hoja (data-sheet)
+   con el mismo sistema de modales de siempre. Los resúmenes en
+   vivo de cada botón se pintan en renderResumenesAcceso()
+   leyendo las mismas funciones de analisis.js: ningún cálculo
+   nuevo ni duplicado, solo presentación. */
+function conectarAccesos(){
+  document.querySelectorAll('[data-sheet]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      abrirModal(btn.getAttribute('data-sheet'), btn);
+    });
+  });
+}
+/* --- INICIO: renderResumenesAcceso — dato en vivo por botón --- */
+function renderResumenesAcceso(){
+  var e = DB.estado;
+  function resumen(id, texto){ setText(id, texto); }
+  var bolsas = gfBolsas(e);
+  var liquidez = gfLiquidez(e);
+  var consejos = gfConsejos(e);
+  var alertas = gfAlertas(e);
+  var criticas = alertas.filter(function(a){ return a.nivel === 'danger'; });
+  var deudaTotal = e.deudas.filter(function(d){ return d.status === 'active'; })
+    .reduce(function(s,d){ return s + gfNum(d.currentBalance); }, 0);
+  var portafolio = gfAnalisisPortafolio(e);
+  var despensa = gfAnalisisDespensa(e);
+  var metas = e.metasAhorro || [];
+  var metasResumen = metas.map(function(m){ return gfResumenMeta(e, m); });
+  var metasActivas = metasResumen.filter(function(r){ return !r.completada; }).length;
+  var avanceMetas = metasResumen.length
+    ? metasResumen.reduce(function(s,r){ return s + r.avancePct; }, 0) / metasResumen.length
+    : 0;
+  var ultimaDist = e.presupuesto.slice()
+    .sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); })[0];
+
+  resumen('resumenBolsas', 'Disponible ' + fmtMXN(bolsas.disponibleParaGastar) +
+    ' · apartado ' + fmtMXN(bolsas.apartadoInversion));
+  resumen('resumenLiquidez', 'Fondo DIDI+Nu ' + fmtMXN(liquidez.fondoContado) +
+    ' · meta ' + fmtMXN(liquidez.metaEmergencia));
+  resumen('resumenDesglose', UI.anioSeleccionado === 'all'
+    ? 'Viendo el acumulado de todos los años'
+    : 'Viendo solo ' + UI.anioSeleccionado);
+  resumen('resumenRepDesglose', UI.anioSeleccionado === 'all'
+    ? 'Acumulado de todos los años' : 'Solo ' + UI.anioSeleccionado);
+  resumen('resumenConsejos', consejos.length + ' consejo(s) según tu comportamiento');
+  resumen('resumenRepConsejos', consejos.length + ' consejo(s) completos');
+  resumen('resumenDeficit', 'Balance de ' + gfNombreMes(UI.mesSeleccionado) + ' y gráficas');
+  resumen('resumenTransacciones', e.transacciones.length + ' movimiento(s) registrados');
+  resumen('resumenPresupuestos', 'Límites del mes y gastos recurrentes');
+  resumen('resumenDeudas', deudaTotal > 0
+    ? 'Total activo ' + fmtMXN(deudaTotal) : 'Sin deuda activa');
+  resumen('resumenPagos', e.pagos.length + ' pago(s) registrados');
+  resumen('resumenInvGraficas', 'Invertido ' + fmtMXN(portafolio.totalInvested));
+  resumen('resumenInversiones', e.inversiones.filter(function(i){
+    return i.status === 'active'; }).length + ' inversión(es) activas');
+  resumen('resumenVentas', e.ventas.length + ' venta(s) · ganancia ' +
+    fmtMXN(portafolio.gananciaVentas));
+  resumen('resumenDividendos', 'Cobrados ' + fmtMXN(portafolio.totalDividends));
+  resumen('resumenPosiciones', portafolio.posiciones.length + ' posición(es) GBM');
+  resumen('resumenComposicion', 'Valor ' + fmtMXN(portafolio.portfolioValue));
+  resumen('resumenEvolucion', 'Historial diario al capturar precios');
+  resumen('resumenConcentracion', 'Diversificación ' +
+    portafolio.diversificationScore + '/100 · ' + portafolio.concentrationLevel);
+  resumen('resumenHistorialDistribuciones', ultimaDist
+    ? 'Última: ' + ultimaDist.date + ' · ' + fmtMXN(ultimaDist.amount)
+    : 'Aún sin distribuciones');
+  resumen('resumenDespensa', despensa.conteos.sin_revisar > 0
+    ? despensa.conteos.sin_revisar + ' artículo(s) sin revisar'
+    : 'Te falta ' + despensa.conteos.falta + ' · lista ~' + fmtMXN(despensa.costoLista));
+  resumen('resumenConsejosInversion', 'Diversificación, DCA y fondo de emergencia');
+  resumen('resumenCalculadora', 'Calcula cuánto apartar por mes y por nómina');
+  resumen('resumenMetasAcceso', metas.length
+    ? metasActivas + ' meta(s) activa(s) · avance ' + avanceMetas.toFixed(1) + '%'
+    : 'Aún sin metas');
+  resumen('resumenRepGenerar', 'Inversiones, contabilidad o rendimiento en PDF');
+  resumen('resumenRepAlertas', alertas.length
+    ? alertas.length + ' alerta(s)' + (criticas.length
+        ? ' · ' + criticas.length + ' crítica(s)' : '')
+    : 'Sin alertas por ahora');
+  resumen('resumenRepAnalisisCompleto', 'ROI, eficiencia y salud financiera');
+  resumen('resumenRepReducir', 'Categorías con mayor gasto');
+  resumen('resumenRepAvanzado', 'Flujo mensual e insights');
+  resumen('resumenRepSupervivencia', 'Mínimo semanal y fondo DIDI+Nu');
+  resumen('resumenAjustesTarjeta', 'Corte día ' + e.config.corteDia +
+    ' · pago día ' + e.config.pagoDia + ' · nómina ' + e.config.frecuenciaNomina);
+  resumen('resumenAjustesDistribucion', e.config.distribucion.base + '/' +
+    e.config.distribucion.personal + '/' + e.config.distribucion.inversion +
+    (tienePPR() ? ' · con PPR' : ' · sin PPR') +
+    ' · meta ' + e.config.mesesEmergencia + ' meses');
+  resumen('resumenPrivacidad', 'Tus datos viven solo en este dispositivo');
+  resumen('resumenImportarExportar', 'Respaldo JSON/CSV e importar de Sheets');
+
+  /* Resumen corto de Plan de Ahorro: metas activas y avance. */
+  var cajaMetas = $('resumenMetas');
+  if (cajaMetas){
+    cajaMetas.innerHTML = metas.length
+      ? '<div class="summary-box blue"><strong>' + metasActivas +
+        ' meta(s) activa(s)</strong> · avance promedio ' +
+        avanceMetas.toFixed(1) + '% · ahorrado ' +
+        '<span class="money">' + fmtMXN(metasResumen.reduce(
+          function(s,r){ return s + r.ahorrado; }, 0)) + '</span> de ' +
+        '<span class="money">' + fmtMXN(metasResumen.reduce(
+          function(s,r){ return s + r.objetivo; }, 0)) + '</span></div>'
+      : '<p class="muted">Aún no tienes metas. Crea la primera en «Nueva meta / calculadora».</p>';
+  }
+  /* Resumen corto de Reportes: solo alertas críticas si hay. */
+  var cajaAlertas = $('resumenAlertasCriticas');
+  if (cajaAlertas){
+    cajaAlertas.innerHTML = criticas.map(function(a){
+      return '<div class="alert alert-danger"><span>' + esc(a.texto) + '</span></div>';
+    }).join('');
+  }
+}
+/* --- FIN: renderResumenesAcceso --- */
+/* ===== FIN: accesos a detalle en modales hoja ===== */
+
 /* ===== INICIO: conectar eventos de la interfaz ===== */
 function conectarEventos(){
   document.querySelectorAll('.tab, .bottom-tab').forEach(function(tab){
     tab.addEventListener('click', function(){ activarTab(tab.getAttribute('data-tab')); });
   });
+  conectarAccesos();
   conectarAccionRapida();
   conectarAvisoConexion();
   conectarDespensa();
@@ -3211,7 +3477,7 @@ function conectarEventos(){
     });
   });
   document.addEventListener('keydown', function(ev){
-    if (ev.key === 'Escape') cerrarTodosModales();
+    if (ev.key === 'Escape') cerrarModalSuperior();
   });
   conectar('cancelConfirmBtn', 'click', function(){ cerrarModal('confirmModal'); });
   conectar('acceptConfirmBtn', 'click', function(){
@@ -3250,7 +3516,10 @@ function conectarEventos(){
   conectar('addDebtBtn', 'click', function(){ abrirDeuda(); });
   conectar('addCarInsuranceBtn', 'click', function(){ abrirDeuda(null, true); });
   conectar('payCardBtn', 'click', function(){ abrirPago(null, true); });
-  conectar('cardSettingsBtn', 'click', function(){ activarTab('settings'); });
+  conectar('cardSettingsBtn', 'click', function(){
+    activarTab('settings');
+    abrirModal('sheetAjustesTarjeta');
+  });
   conectar('viewAmortizationBtn', 'click', function(){ abrirAmortizacion(); });
   conectar('amortizationDebtSelect', 'change', actualizarAmortizacionUI);
   ['yearSelector','reportYearSelector'].forEach(function(id){
@@ -3346,8 +3615,11 @@ function conectarEventos(){
   conectar('saveInvestmentBtn', 'click', guardarInversionUI);
   conectar('investmentType', 'change', actualizarFormularioInversion);
   conectar('stockName', 'change', sugerirTickerUI);
-  ['investmentAmount','investmentTerm','investmentRate','stockPrice','stockQuantity','gbmCommission']
-    .forEach(function(id){ conectar(id, 'input', calcularInversionUI); });
+  ['investmentDate','investmentAmount','investmentTerm','investmentRate','stockPrice','stockQuantity','gbmCommission']
+    .forEach(function(id){
+      conectar(id, 'input', calcularInversionUI);
+      conectar(id, 'change', calcularInversionUI);
+    });
   conectar('saveSaleBtn', 'click', guardarVentaUI);
   ['saleInvestment','salePrice','quantitySold'].forEach(function(id){
     conectar(id, 'input', actualizarVentaUI);

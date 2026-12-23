@@ -63,10 +63,160 @@ function gfInteresCompuesto(principal, tasaAnual, dias){
 }
 /* ===== FIN: gfInteresCompuesto ===== */
 
+/* ===== INICIO: gfRentaFijaDevengada — ganancia solo desde el registro =====
+   Qué hace: regla de Alan (19 dic 2026, v9): la renta fija solo
+   cuenta desde la fecha en que se registró la inversión, no como
+   si todo el año hubiera cobrado. Devengado a hoy =
+   monto × ((1 + tasa/100/365)^min(días desde registro, plazo) − 1),
+   con ISR devengado proporcional (0.5% de la ganancia devengada).
+   Valor de la posición = monto + devengado − ISR devengado.
+   El campo `earnings` importado de Sheets ya NO manda: venía
+   proyectado/mal (ej. $874.40 sobre $608.82) y se conserva solo
+   como dato importado para mostrar la diferencia, nunca se suma.
+   Lo proyectado al vencimiento se devuelve aparte, etiquetado.
+   Si faltan tasa, plazo o fecha: devengado 0 y sinDatos=true
+   («sin tasa/plazo: no se estima»), nunca se inventa una ganancia. */
+function gfRentaFijaDevengada(inv, hoy){
+  inv = inv || {};
+  hoy = hoy || gfHoy();
+  var principal = gfNum(inv.amount);
+  var tasa = gfNum(inv.rate);
+  var plazo = Math.round(gfNum(inv.term));
+  var fechaRegistro = gfFecha(inv.date);
+  var earningsImportado = gfNum(inv.earnings);
+  var sinDatos = !(tasa > 0 && plazo > 0 && fechaRegistro);
+  var diasTranscurridos = fechaRegistro
+    ? Math.max(0, gfDiasEntre(fechaRegistro, hoy)) : 0;
+  var diasDevengados = sinDatos ? 0 : Math.min(diasTranscurridos, plazo);
+  var devengado = sinDatos ? 0
+    : principal * (Math.pow(1 + tasa / 100 / 365, diasDevengados) - 1);
+  var isrDevengado = devengado * 0.005;
+  var proyectadoVencimiento = sinDatos ? 0
+    : principal * (Math.pow(1 + tasa / 100 / 365, plazo) - 1);
+  var isrVencimiento = proyectadoVencimiento * 0.005;
+  return {
+    principal: principal, tasa: tasa, plazo: plazo,
+    fechaRegistro: fechaRegistro,
+    diasTranscurridos: diasTranscurridos,
+    diasDevengados: diasDevengados,
+    devengado: devengado, isrDevengado: isrDevengado,
+    netoDevengado: devengado - isrDevengado,
+    valor: principal + devengado - isrDevengado,
+    proyectadoVencimiento: proyectadoVencimiento,
+    isrVencimiento: isrVencimiento,
+    netoVencimiento: proyectadoVencimiento - isrVencimiento,
+    valorVencimiento: principal + proyectadoVencimiento - isrVencimiento,
+    vencido: !sinDatos && diasTranscurridos >= plazo,
+    sinDatos: sinDatos,
+    earningsImportado: earningsImportado,
+    diferenciaImportado: earningsImportado - devengado
+  };
+}
+/* ===== FIN: gfRentaFijaDevengada ===== */
+
+/* ===== INICIO: gfClasificarDividendo — cobrado solo desde la compra =====
+   Qué hace: regla de Alan (v9): un dividendo cuenta como COBRADO
+   solo si su fecha está entre la fecha de registro de su inversión
+   y hoy. Fecha futura = «programado» (aún no cobrado, no suma en
+   cobrados ni en rendimiento). Fecha anterior a la compra =
+   «antes_de_compra» (no cuenta como cobrado de esa posición).
+   Sin inversión enlazada = «historico»: posiciones ya cerradas en
+   Sheets; no se puede verificar la compra, pero el pago quedó
+   registrado y su fecha ya pasó, así que cuenta como cobrado y se
+   etiqueta histórico (con los datos de Alan son 22 por $43.64). */
+function gfClasificarDividendo(dividendo, inversion, hoy){
+  hoy = hoy || gfHoy();
+  var fecha = gfFecha(dividendo && dividendo.dividendDate);
+  if (!fecha) return 'sin_fecha';
+  if (fecha > hoy) return 'programado';
+  if (!inversion) return 'historico';
+  var fechaCompra = gfFecha(inversion.date);
+  if (fechaCompra && fecha < fechaCompra) return 'antes_de_compra';
+  return 'cobrado';
+}
+/* ===== FIN: gfClasificarDividendo ===== */
+
+/* ===== INICIO: gfResumenDividendos — cobrados vs programados/excluidos =====
+   Qué hace: separa los dividendos registrados en cobrados (únicos
+   que suman en totales y rendimiento), programados (fecha futura)
+   y excluidos por ser anteriores a la compra. Devuelve totales,
+   conteos, desglose de cobrados por año y la clasificación de cada
+   registro por id para pintar la tabla con su estado. */
+function gfResumenDividendos(estado, hoy){
+  hoy = hoy || gfHoy();
+  var invPorId = {};
+  (estado.inversiones || []).forEach(function(i){ invPorId[String(i.id)] = i; });
+  var resumen = {
+    cobrados: 0, conteoCobrados: 0,
+    historicos: 0, conteoHistoricos: 0,
+    programados: 0, conteoProgramados: 0,
+    excluidosAntesCompra: 0, conteoExcluidos: 0,
+    porAnio: {}, estadoPorId: {}
+  };
+  (estado.dividendos || []).forEach(function(d){
+    var clase = gfClasificarDividendo(d, invPorId[String(d.investmentId)], hoy);
+    resumen.estadoPorId[String(d.id)] = clase;
+    var monto = gfNum(d.dividendAmount);
+    if (clase === 'cobrado' || clase === 'historico'){
+      resumen.cobrados += monto;
+      resumen.conteoCobrados++;
+      if (clase === 'historico'){
+        resumen.historicos += monto;
+        resumen.conteoHistoricos++;
+      }
+      var anio = gfAnioDe(d.dividendDate);
+      resumen.porAnio[anio] = (resumen.porAnio[anio] || 0) + monto;
+    } else if (clase === 'programado'){
+      resumen.programados += monto;
+      resumen.conteoProgramados++;
+    } else if (clase === 'antes_de_compra'){
+      resumen.excluidosAntesCompra += monto;
+      resumen.conteoExcluidos++;
+    }
+  });
+  return resumen;
+}
+/* ===== FIN: gfResumenDividendos ===== */
+
+/* ===== INICIO: gfDividendoEstimadoRestoAnio — estimado prorrateado =====
+   Qué hace: estima SOLO lo que falta del año en curso, no el año
+   completo: una posición comprada en noviembre no estima 12 meses
+   de dividendos de este año. Estimado = valor actual × yield% ×
+   días que faltan del año/365, repartido según la frecuencia de
+   pago (pagos que faltan ≈ días restantes × pagos por año/365).
+   Es un ESTIMADO AÚN NO COBRADO: nunca se suma a cobrados ni al
+   rendimiento. El yield lo captura Alan por posición (o viene de
+   su registro); si no hay yield capturado, el estimado es 0: la
+   app no inventa un yield de catálogo. */
+function gfDividendoEstimadoRestoAnio(valorActual, yieldPct, frecuencia, hoy, fechaPrimeraCompra){
+  hoy = hoy || gfHoy();
+  var pagosAnio = {mensual:12, trimestral:4, semestral:2, anual:1, no_paga:0}[frecuencia] || 0;
+  var anualTeorico = (gfNum(valorActual) > 0 && gfNum(yieldPct) > 0 && pagosAnio > 0)
+    ? gfNum(valorActual) * gfNum(yieldPct) / 100 : 0;
+  var inicio = hoy;
+  if (fechaPrimeraCompra && gfFecha(fechaPrimeraCompra) > inicio){
+    inicio = gfFecha(fechaPrimeraCompra);
+  }
+  var finAnio = gfAnioDe(inicio) + '-12-31';
+  var diasRestantes = Math.max(0, gfDiasEntre(inicio, finAnio));
+  var pagosRestantes = pagosAnio > 0 ? diasRestantes * pagosAnio / 365 : 0;
+  return {
+    anualTeorico: anualTeorico,
+    restoAnio: anualTeorico * diasRestantes / 365,
+    proximoPago: pagosAnio > 0 ? anualTeorico / pagosAnio : 0,
+    pagosPorAnio: pagosAnio,
+    pagosRestantesEstimados: pagosRestantes,
+    diasRestantes: diasRestantes,
+    anio: gfAnioDe(inicio)
+  };
+}
+/* ===== FIN: gfDividendoEstimadoRestoAnio ===== */
+
 /* ===== INICIO: gfPosiciones — agrupa compras GBM por ticker =====
    Qué hace: costo promedio ponderado, cantidad neta (compras
    menos ventas), precio actual capturado, plusvalía $ y %,
-   dividendos cobrados y próximos estimados por posición.
+   dividendos cobrados (solo desde la fecha de compra, v9) y
+   estimados prorrateados a lo que falta del año, sin cobrar.
    Corrección vs .gs: la plusvalía NO suma dos veces el valor
    de las acciones; valor = cantidad × precio actual y
    plusvalía = valor − costo neto + dividendos + ventas. */
@@ -80,7 +230,8 @@ function gfPosiciones(estado){
           ticker:t, assetClass:inv.assetClass || 'Acción',
           paysDividend:!!inv.paysDividend, dividendFrequency:inv.dividendFrequency || 'no_paga',
           yieldPct:gfNum(inv.yieldPct), quantity:0, totalCost:0,
-          currentPrice:0, priceUpdatedAt:null, compras:0, investmentIds:[]
+          currentPrice:0, priceUpdatedAt:null, compras:0, investmentIds:[],
+          fechaPrimeraCompra:gfFecha(inv.date)
         };
       }
       var p = porTicker[t];
@@ -88,6 +239,10 @@ function gfPosiciones(estado){
       p.totalCost += gfNum(inv.amount) + gfNum(inv.commission);
       p.compras++;
       p.investmentIds.push(inv.id);
+      var fechaCompra = gfFecha(inv.date);
+      if (fechaCompra && (!p.fechaPrimeraCompra || fechaCompra < p.fechaPrimeraCompra)){
+        p.fechaPrimeraCompra = fechaCompra;
+      }
       if (gfNum(inv.yieldPct) > 0) p.yieldPct = gfNum(inv.yieldPct);
       p.assetClass = inv.assetClass || p.assetClass;
       p.paysDividend = !!inv.paysDividend;
@@ -117,14 +272,39 @@ function gfPosiciones(estado){
     p.sinPrecioActual = !(p.currentPrice > 0);
     p.plusvalia = p.currentValue - p.totalCost;
     p.plusvaliaPct = p.totalCost > 0 ? (p.plusvalia / p.totalCost) * 100 : 0;
-    p.dividendosCobrados = estado.dividendos
+    /* Dividendos de la posición por fecha (v9): cobrados solo
+       entre la compra de cada inversión y hoy; futuros quedan
+       programados y los anteriores a la compra no cuentan. */
+    var invPorIdPos = {};
+    estado.inversiones.forEach(function(i){ invPorIdPos[String(i.id)] = i; });
+    p.dividendosCobrados = 0;
+    p.dividendosProgramados = 0;
+    p.dividendosExcluidos = 0;
+    estado.dividendos
       .filter(function(d){ return p.investmentIds.indexOf(String(d.investmentId)) >= 0; })
-      .reduce(function(s,d){ return s + gfNum(d.dividendAmount); }, 0);
+      .forEach(function(d){
+        var clase = gfClasificarDividendo(d, invPorIdPos[String(d.investmentId)]);
+        if (clase === 'cobrado' || clase === 'historico') p.dividendosCobrados += gfNum(d.dividendAmount);
+        else if (clase === 'programado') p.dividendosProgramados += gfNum(d.dividendAmount);
+        else if (clase === 'antes_de_compra') p.dividendosExcluidos += gfNum(d.dividendAmount);
+      });
     p.gananciaVentas = gananciaVentas;
-    var pagosAnio = {mensual:12, trimestral:4, semestral:2, anual:1, no_paga:0}[p.dividendFrequency] || 0;
-    p.dividendoAnualEstimado = (p.paysDividend && p.yieldPct > 0) ? p.currentValue * p.yieldPct / 100 : 0;
-    p.proximoDividendoEstimado = pagosAnio > 0 ? p.dividendoAnualEstimado / pagosAnio : 0;
-    p.pagosPorAnio = pagosAnio;
+    /* Estimado prorrateado a lo que falta del año (v9): ya no se
+       asume el año completo para compras recientes. Sigue siendo
+       estimado aún no cobrado, fuera de cobrados y rendimiento. */
+    var estimado = p.paysDividend
+      ? gfDividendoEstimadoRestoAnio(p.currentValue, p.yieldPct,
+          p.dividendFrequency, null, p.fechaPrimeraCompra)
+      : {anualTeorico:0, restoAnio:0, proximoPago:0, pagosPorAnio:0,
+         pagosRestantesEstimados:0, diasRestantes:0, anio:gfAnioActual()};
+    p.dividendoAnualTeorico = estimado.anualTeorico;
+    p.dividendoEstimadoRestoAnio = estimado.restoAnio;
+    /* Compatibilidad: el campo viejo ahora guarda el estimado del
+       resto del año, no el año completo. */
+    p.dividendoAnualEstimado = estimado.restoAnio;
+    p.proximoDividendoEstimado = estimado.proximoPago;
+    p.pagosPorAnio = estimado.pagosPorAnio;
+    p.pagosRestantesEstimados = estimado.pagosRestantesEstimados;
   });
   return Object.keys(porTicker).map(function(t){ return porTicker[t]; })
     .filter(function(p){ return p.quantity > 0 || p.totalCost > 0; })
@@ -136,11 +316,37 @@ function gfPosiciones(estado){
 function gfAnalisisPortafolio(estado){
   var posiciones = gfPosiciones(estado);
   var fijas = estado.inversiones.filter(function(i){ return i.status === 'active' && !i.stockName; });
-  var valorFijas = fijas.reduce(function(s,i){ return s + gfNum(i.amount) + gfNum(i.earnings) - gfNum(i.isr); }, 0);
-  var invertidoFijas = fijas.reduce(function(s,i){ return s + gfNum(i.amount); }, 0);
+  /* Renta fija por fecha de registro (v9): valor = principal +
+     devengado a hoy − ISR devengado. El `earnings` importado de
+     Sheets ya no se suma como cobrado; lo proyectado al
+     vencimiento va aparte, etiquetado. */
+  var rentaFija = {
+    principal:0, devengado:0, isrDevengado:0, netoDevengado:0,
+    valor:0, proyectadoVencimiento:0, netoVencimiento:0,
+    valorVencimiento:0, earningsImportado:0, sinDatos:0,
+    posiciones:fijas.length
+  };
+  fijas.forEach(function(i){
+    var d = gfRentaFijaDevengada(i);
+    rentaFija.principal += d.principal;
+    rentaFija.devengado += d.devengado;
+    rentaFija.isrDevengado += d.isrDevengado;
+    rentaFija.netoDevengado += d.netoDevengado;
+    rentaFija.valor += d.valor;
+    rentaFija.proyectadoVencimiento += d.proyectadoVencimiento;
+    rentaFija.netoVencimiento += d.netoVencimiento;
+    rentaFija.valorVencimiento += d.valorVencimiento;
+    rentaFija.earningsImportado += d.earningsImportado;
+    if (d.sinDatos) rentaFija.sinDatos++;
+  });
+  var valorFijas = rentaFija.valor;
+  var invertidoFijas = rentaFija.principal;
   var valorGBM = posiciones.reduce(function(s,p){ return s + p.currentValue; }, 0);
   var costoGBM = posiciones.reduce(function(s,p){ return s + p.totalCost; }, 0);
-  var dividendos = estado.dividendos.reduce(function(s,d){ return s + gfNum(d.dividendAmount); }, 0);
+  /* Dividendos cobrados por fecha (v9): programados y anteriores
+     a la compra no suman en cobrados ni en rendimiento total. */
+  var resumenDividendos = gfResumenDividendos(estado);
+  var dividendos = resumenDividendos.cobrados;
   var gananciaVentas = estado.ventas.reduce(function(s,v){ return s + gfNum(v.profitLoss); }, 0);
   var portfolioValue = valorGBM + valorFijas;
   var totalInvested = costoGBM + invertidoFijas;
@@ -184,7 +390,15 @@ function gfAnalisisPortafolio(estado){
     totalReturn: totalReturn,
     returnPercentage: totalInvested > 0 ? totalReturn / totalInvested * 100 : 0,
     totalDividends: dividendos, gananciaVentas: gananciaVentas,
-    dividendoAnualEstimado: posiciones.reduce(function(s,p){ return s + p.dividendoAnualEstimado; }, 0),
+    dividendosResumen: resumenDividendos,
+    rentaFija: rentaFija,
+    /* Estimado del resto del año, aún no cobrado (v9). El campo
+       viejo dividendoAnualEstimado conserva ese mismo valor
+       prorrateado por compatibilidad; el anual teórico completo
+       va aparte y solo como referencia. */
+    dividendoEstimadoRestoAnio: posiciones.reduce(function(s,p){ return s + p.dividendoEstimadoRestoAnio; }, 0),
+    dividendoAnualEstimado: posiciones.reduce(function(s,p){ return s + p.dividendoEstimadoRestoAnio; }, 0),
+    dividendoAnualTeorico: posiciones.reduce(function(s,p){ return s + p.dividendoAnualTeorico; }, 0),
     activeInvestmentsCount: estado.inversiones.filter(function(i){ return i.status === 'active'; }).length,
     soldInvestmentsCount: estado.inversiones.filter(function(i){ return i.status === 'sold'; }).length,
     concentrationIndex: hhi,
@@ -570,9 +784,11 @@ function gfSugerirDestinoInversion(estado, excluirTransactionId){
    tiene); CETES y otra renta fija NO cuentan para este fondo
    (se informan aparte como rentaFijaNoContada). Ya NO se
    estima el fondo como ingresos − gastos − GBM − PPR.
-   - fondoDidiNu: valor actual (amount + earnings − isr) de
-     inversiones activas sin stockName cuya plataforma/tipo
-     normalizado sea didi o nu (sin importar mayúsculas).
+   - fondoDidiNu: valor actual de inversiones activas sin
+     stockName cuya plataforma/tipo normalizado sea didi o nu
+     (sin importar mayúsculas), calculado por fecha de registro
+     (v9): principal + devengado a hoy − ISR devengado. El
+     `earnings` importado de Sheets ya no infla el fondo.
    - fondoContado: saldoLiquidoReal manual si Alan lo capturó
      (la UI lo reetiqueta como ajuste DIDI+Nu); si no,
      fondoDidiNu.
@@ -620,14 +836,17 @@ function gfLiquidez(estado){
     return '';
   }
   var fondoDidi = 0, fondoNu = 0, rentaFijaNoContada = 0;
+  var devengadoDidi = 0, devengadoNu = 0;
   var conteoDidi = 0, conteoNu = 0, conteoNoContada = 0;
   estado.inversiones
     .filter(function(i){ return i.status === 'active' && !i.stockName; })
     .forEach(function(i){
-      var valor = gfNum(i.amount) + gfNum(i.earnings) - gfNum(i.isr);
+      /* Valor por fecha de registro (v9), no earnings de la hoja. */
+      var detalle = gfRentaFijaDevengada(i);
+      var valor = detalle.valor;
       var plataforma = plataformaFondo(i);
-      if (plataforma === 'didi'){ fondoDidi += valor; conteoDidi++; }
-      else if (plataforma === 'nu'){ fondoNu += valor; conteoNu++; }
+      if (plataforma === 'didi'){ fondoDidi += valor; devengadoDidi += detalle.netoDevengado; conteoDidi++; }
+      else if (plataforma === 'nu'){ fondoNu += valor; devengadoNu += detalle.netoDevengado; conteoNu++; }
       else { rentaFijaNoContada += valor; conteoNoContada++; }
     });
   var fondoDidiNu = fondoDidi + fondoNu;
@@ -724,6 +943,9 @@ function gfLiquidez(estado){
     fondoDidiNu: fondoDidiNu,
     fondoDidi: fondoDidi,
     fondoNu: fondoNu,
+    devengadoDidi: devengadoDidi,
+    devengadoNu: devengadoNu,
+    devengadoDidiNu: devengadoDidi + devengadoNu,
     conteoDidi: conteoDidi,
     conteoNu: conteoNu,
     rentaFijaNoContada: rentaFijaNoContada,
@@ -1488,6 +1710,34 @@ function gfConsejos(estado, hoy){
           : '') +
         ': para emergencias solo manda DIDI+Nu.'});
   }
+
+  /* --- INICIO: consejo dividendos cobrados y renta fija devengada ---
+     Cifras por fecha de registro (v9): lo estimado/proyectado se
+     dice como tal y nunca se presenta como ya cobrado. */
+  var portafolioConsejo = gfAnalisisPortafolio(estado);
+  if (portafolioConsejo.totalDividends > 0 ||
+      portafolioConsejo.rentaFija.posiciones > 0){
+    var rf = portafolioConsejo.rentaFija;
+    consejos.push({tipo:'info',
+      titulo:'Dividendos cobrados y renta fija devengada (por fecha)',
+      texto:'Dividendos realmente cobrados: ' +
+        fmt(portafolioConsejo.totalDividends) +
+        ' (solo pagos con fecha desde tu compra hasta hoy' +
+        (portafolioConsejo.dividendosResumen.conteoProgramados > 0
+          ? '; hay ' + fmt(portafolioConsejo.dividendosResumen.programados) +
+            ' programados a futuro que aún no cuentan' : '') +
+        '). Estimado de dividendos para lo que falta del año: ' +
+        fmt(portafolioConsejo.dividendoEstimadoRestoAnio) +
+        ' (estimado, aún no cobrado; no suma en tu rendimiento).' +
+        (rf.posiciones > 0
+          ? ' Tu renta fija lleva devengados ' + fmt(rf.devengado) +
+            ' desde que registraste cada inversión; al vencimiento de ' +
+            'todos los plazos serían ' + fmt(rf.proyectadoVencimiento) +
+            '. La ganancia que traía tu hoja (' +
+            fmt(rf.earningsImportado) + ') ya no se toma como cobrada.'
+          : '')});
+  }
+  /* --- FIN: consejo dividendos cobrados y renta fija devengada --- */
 
   var bolsas = gfBolsas(estado);
   if (bolsas.hayDistribuciones){

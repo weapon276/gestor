@@ -15,14 +15,14 @@
 'use strict';
 
 /* ===== INICIO: configuración del caché ===== */
-var VERSION_CACHE = 'gestor-financiero-v8';
+var VERSION_CACHE = 'gestor-financiero-v10';
 var ARCHIVOS_SHELL = [
   './',
   'index.html',
-  'css/estilos.css?v=8',
-  'js/datos.js?v=8',
-  'js/analisis.js?v=8',
-  'js/app.js?v=8',
+  'css/estilos.css?v=10',
+  'js/datos.js?v=10',
+  'js/analisis.js?v=10',
+  'js/app.js?v=10',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

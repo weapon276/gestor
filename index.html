@@ -28,7 +28,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=8">
+  <link rel="stylesheet" href="css/estilos.css?v=10">
   <script src="https://code.highcharts.com/highcharts.js"></script>
   <script src="https://code.highcharts.com/modules/exporting.js"></script>
   <script src="https://code.highcharts.com/modules/export-data.js"></script>
@@ -114,176 +114,56 @@
         <!-- FIN: panel de tarjeta de crédito -->
 
         <!-- INICIO: bolsas 50/30/20 y liquidez -->
-        <div class="dashboard-grid">
-          <div class="card">
-            <h3 class="card-title" id="bolsasTitle">🧺 Bolsas: base, personales e inversión apartada</h3>
-            <div id="bolsasPanel"></div>
-            <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Cada ingreso distribuido suma a base, personales e inversión apartada; los gastos restan de su bolsa. Lo apartado no cuenta como dinero para gastar.</p></details>
-            <div class="toolbar" style="margin-top:10px;">
-              <button id="adjustBolsaBtn" class="btn btn-outline-dark btn-sm" type="button">✏️ Ajuste manual de bolsa</button>
-            </div>
-          </div>
-          <div class="card">
-            <h3 class="card-title">💧 Liquidez y fondo de emergencia</h3>
-            <div id="liquidezPanel"></div>
-            <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Tu fondo de emergencia es solo tu dinero en DIDI + Nu. La meta es tu gasto base mensual de referencia por los meses que elegiste en Ajustes; GBM va a largo plazo y no cuenta.</p></details>
-          </div>
-        </div>
+        
         <!-- FIN: bolsas y liquidez -->
 
         <!-- INICIO: desglose por año (2026 queda consultable en 2027) -->
-        <div class="card">
-          <div class="card-title card-title-flex">
-            <span>📅 Desglose por año</span>
-            <div class="form-group" style="margin:0;">
-              <label for="yearSelector">Ver año:</label>
-              <select id="yearSelector"></select>
-            </div>
-          </div>
-          <p class="small muted">Elige un año para ver sus bolsas, su balance mensual y su flujo. Nada se borra al cambiar de año: al entrar 2027, el dinero nuevo se desglosa aparte y 2026 queda intacto para revisarlo cuando quieras. «Todos los años» muestra el acumulado.</p>
-          <div id="desgloseAnualPanel"></div>
-          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Cada año suma solo sus entradas y salidas: 2027 no suma lo de 2026. Tu acumulado de todos los años se conserva aparte y no se borra al cambiar de año.</p></details>
-        </div>
+        
         <!-- FIN: desglose por año -->
 
         <!-- INICIO: consejos según comportamiento (resumen) -->
-        <div class="card">
-          <h3 class="card-title">💡 Consejos según tu comportamiento</h3>
-          <div id="consejosResumen"></div>
-        </div>
+        
         <!-- FIN: consejos -->
 
         <!-- INICIO: déficit / superávit del mes -->
-        <div class="card">
-          <h3 class="card-title">📉 Déficit / Superávit del Mes</h3>
-          <div class="month-selector-container">
-            <div>
-              <label for="monthSelector">Seleccionar Mes:</label>
-              <select id="monthSelector"></select>
-            </div>
-            <div id="previousMonthBalanceContainer"></div>
-          </div>
-          <div class="dashboard-grid">
-            <div style="text-align:center;padding:20px;">
-              <div style="font-size:2.6rem;font-weight:700;" class="money" id="monthlyDeficitValue">$0.00</div>
-              <div style="color:var(--gray);" id="monthlyDeficitLabel">Balance Mensual</div>
-              <div id="monthlyDeficitStatus" style="margin-top:10px;"></div>
-              <div style="margin-top:5px;font-size:.85rem;color:var(--gray);" id="monthlyDeficitMonth"></div>
-            </div>
-            <div>
-              <div class="monthly-breakdown">
-                <div class="monthly-item"><div class="monthly-item-label">Ingresos del Mes</div><div class="monthly-item-value positive money" id="monthlyIncome">$0.00</div></div>
-                <div class="monthly-item"><div class="monthly-item-label">Gastos del Mes</div><div class="monthly-item-value negative money" id="monthlyExpenses">$0.00</div></div>
-                <div class="monthly-item"><div class="monthly-item-label">Gastos Esenciales</div><div class="monthly-item-value money" id="monthlyEssential">$0.00</div></div>
-                <div class="monthly-item"><div class="monthly-item-label">Gastos Prescindibles</div><div class="monthly-item-value money" id="monthlyDiscretionary">$0.00</div></div>
-              </div>
-              <div id="deficitAdvice" style="margin-top:15px;"></div>
-            </div>
-          </div>
-        </div>
+        
         <!-- FIN: déficit / superávit -->
 
-        <div class="dashboard-grid">
-          <div class="card">
-            <h3 class="card-title">🥧 Distribución de Gastos</h3>
-            <div class="filters">
-              <div class="form-group">
-                <label for="expenseChartMonthSelector">Filtrar por mes:</label>
-                <select id="expenseChartMonthSelector"><option value="all">Todos los meses</option></select>
-              </div>
-            </div>
-            <div class="chart-container-large" id="expensesDistributionChart"></div>
-          </div>
-          <div class="card">
-            <h3 class="card-title">📈 Flujo Mensual</h3>
-            <div class="chart-container-large" id="monthlyFlowChart"></div>
-          </div>
-        </div>
+        
 
         <!-- INICIO: presupuestos detallados del mes -->
-        <div class="card">
-          <div class="card-title card-title-flex">
-            <span>🎯 Presupuestos detallados del mes</span>
-            <button id="editBudgetsBtn" class="btn btn-primary btn-sm" type="button">✏️ Editar presupuestos</button>
-          </div>
-          <p class="small muted">Tus cifras de referencia (renta, despensa, creatina, snacks, hormiga, seguro, internet, gas y luz) como límites editables. Actívalos en «Editar presupuestos»; no son movimientos precargados.</p>
-          <div id="budgetsPanel"></div>
-        </div>
+        
         <!-- FIN: presupuestos detallados -->
 
         <!-- INICIO: gastos recurrentes -->
-        <div class="card">
-          <div class="card-title card-title-flex">
-            <span>🔁 Gastos recurrentes (renta, internet, gas, luz, seguro…)</span>
-            <div class="toolbar">
-              <button id="applyRecurrentsBtn" class="btn btn-success btn-sm" type="button">✅ Aplicar los de este mes</button>
-              <button id="addRecurrentBtn" class="btn btn-primary btn-sm" type="button">+ Nueva plantilla</button>
-            </div>
-          </div>
-          <div id="recurrentsPanel"></div>
-        </div>
+        
         <!-- FIN: gastos recurrentes -->
 
         <!-- INICIO: registro de transacciones -->
-        <div class="card">
-          <div class="card-title card-title-flex">
-            <span>📝 Registro de Transacciones</span>
-            <div class="toolbar">
-              <button id="addIncomeBtn" class="btn btn-success" type="button">+ Ingreso</button>
-              <button id="addExpenseBtn" class="btn btn-danger" type="button">+ Gasto</button>
-              <button id="addPaymentBtn" class="btn btn-warning" type="button">💳 Pago</button>
-              <button id="addDebtBtn" class="btn btn-primary" type="button">🏦 Registrar Deuda</button>
-            </div>
-          </div>
-          <div class="filters">
-            <div class="form-group"><label for="txSearch">🔎 Buscar</label><input type="search" id="txSearch" placeholder="Descripción, categoría…"></div>
-            <div class="form-group"><label for="txMonthFilter">Mes</label><select id="txMonthFilter"><option value="all">Todos</option></select></div>
-            <div class="form-group"><label for="txCategoryFilter">Categoría</label><select id="txCategoryFilter"><option value="all">Todas</option></select></div>
-            <div class="form-group"><label for="txTypeFilter">Tipo</label>
-              <select id="txTypeFilter"><option value="all">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option></select></div>
-          </div>
-          <div class="table-wrap">
-            <table id="transactionsTable" class="tabla-compacta">
-              <thead><tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Método / Bolsa</th><th>Monto</th><th>Acciones</th></tr></thead>
-              <tbody id="transactionsTableBody"></tbody>
-            </table>
-          </div>
-          <div class="pagination" id="transactionsPagination"></div>
-        </div>
+        
         <!-- FIN: registro de transacciones -->
 
         <!-- INICIO: control de deudas -->
-        <div class="card">
-          <div class="card-title card-title-flex">
-            <span>🏦 Control de Deudas y compromisos</span>
-            <div class="toolbar">
-              <button id="addCarInsuranceBtn" class="btn btn-warning btn-sm" type="button">🚗 Seguro del carro (anual)</button>
-              <button id="viewAmortizationBtn" class="btn btn-primary btn-sm" type="button">📊 Ver Amortización</button>
-            </div>
-          </div>
-          <p class="small muted">Aquí entra el seguro del carro: renovación anual cargada a la tarjeta y pago mes con mes.</p>
-          <div class="table-wrap">
-            <table id="debtsTable" class="tabla-compacta">
-              <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Monto Original</th><th>Saldo Actual</th><th>Pago Mensual</th><th>Tasa %</th><th>Vence</th><th>Estado</th><th>Acciones</th></tr></thead>
-              <tbody id="debtsTableBody"></tbody>
-            </table>
-          </div>
-          <div class="pagination" id="debtsPagination"></div>
-        </div>
+        
         <!-- FIN: control de deudas -->
 
         <!-- INICIO: historial de pagos -->
-        <div class="card">
-          <h3 class="card-title">🧾 Historial de pagos y liquidaciones</h3>
-          <div class="table-wrap">
-            <table class="tabla-compacta">
-              <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Método</th><th>Monto</th><th>Acciones</th></tr></thead>
-              <tbody id="paymentsTableBody"></tbody>
-            </table>
-          </div>
-          <div class="pagination" id="paymentsPagination"></div>
-        </div>
+        
         <!-- FIN: historial de pagos -->
+      
+        <!-- INICIO: accesos a detalle en modales (v10) -->
+        <div class="accesos-grid">
+          <button class="acceso-card" type="button" data-sheet="sheetBolsas" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🧺</span><span class="acceso-texto"><span class="acceso-titulo">Bolsas 50/30/20</span><span class="acceso-resumen" id="resumenBolsas"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetLiquidez" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💧</span><span class="acceso-texto"><span class="acceso-titulo">Liquidez y emergencia</span><span class="acceso-resumen" id="resumenLiquidez"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetDesglose" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📅</span><span class="acceso-texto"><span class="acceso-titulo">Desglose por año</span><span class="acceso-resumen" id="resumenDesglose"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetConsejos" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💡</span><span class="acceso-texto"><span class="acceso-titulo">Consejos</span><span class="acceso-resumen" id="resumenConsejos"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetDeficit" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📉</span><span class="acceso-texto"><span class="acceso-titulo">Déficit/superávit y gráficas</span><span class="acceso-resumen" id="resumenDeficit"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetTransacciones" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🧾</span><span class="acceso-texto"><span class="acceso-titulo">Transacciones</span><span class="acceso-resumen" id="resumenTransacciones"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetPresupuestos" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🎯</span><span class="acceso-texto"><span class="acceso-titulo">Presupuestos y recurrentes</span><span class="acceso-resumen" id="resumenPresupuestos"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetDeudas" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💳</span><span class="acceso-texto"><span class="acceso-titulo">Deudas</span><span class="acceso-resumen" id="resumenDeudas"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetPagos" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🧾</span><span class="acceso-texto"><span class="acceso-titulo">Historial de pagos</span><span class="acceso-resumen" id="resumenPagos"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+        </div>
+        <!-- FIN: accesos a detalle -->
       </section>
       <!-- ===== FIN: pestaña Contabilidad ===== -->
 
@@ -293,56 +173,25 @@
       <section id="investments" class="tab-content">
         <div class="kpi-grid">
           <div class="kpi"><div class="kpi-label">Total Invertido</div><div class="kpi-value money" id="totalInvested">$0.00</div></div>
-          <div class="kpi"><div class="kpi-label">Ganancias Brutas</div><div class="kpi-value positive money" id="grossEarnings">$0.00</div></div>
-          <div class="kpi"><div class="kpi-label">ISR Retenido</div><div class="kpi-value negative money" id="taxWithheld">$0.00</div></div>
-          <div class="kpi"><div class="kpi-label">Ganancias Netas</div><div class="kpi-value positive money" id="netEarnings">$0.00</div></div>
-          <div class="kpi"><div class="kpi-label">Dividendos Recibidos</div><div class="kpi-value positive money" id="totalDividends">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">Renta fija devengada a hoy</div><div class="kpi-value positive money" id="grossEarnings">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">ISR devengado</div><div class="kpi-value negative money" id="taxWithheld">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">Devengado neto</div><div class="kpi-value positive money" id="netEarnings">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">Dividendos cobrados</div><div class="kpi-value positive money" id="totalDividends">$0.00</div></div>
         </div>
-        <div class="dashboard-grid">
-          <div class="card"><h3 class="card-title">📊 Distribución de Inversiones</h3><div class="chart-container" id="investmentDistributionChart"></div></div>
-          <div class="card"><h3 class="card-title">📈 Rendimiento por Tipo</h3><div class="chart-container" id="performanceByTypeChart"></div><p class="small muted" id="performanceByTypeNote" style="margin-top:8px;">ℹ️ Plusvalía % por clase (ETF / FIBRA / Acción / Renta fija). Si aún no capturas precios de hoy, la plusvalía GBM se ve en 0.</p></div>
-        </div>
-        <div class="card">
-          <div class="card-title card-title-flex">
-            <span>📋 Historial de Inversiones</span>
-            <div class="toolbar">
-              <button id="addInvestmentBtn" class="btn btn-primary" type="button">+ Nueva Inversión</button>
-              <button id="sellStockBtn" class="btn btn-warning" type="button">💰 Venta</button>
-              <button id="addDividendBtn" class="btn btn-success" type="button">💎 Dividendos</button>
-            </div>
-          </div>
-          <div class="filters">
-            <div class="form-group"><label for="invSearch">🔎 Buscar ticker / tipo</label><input type="search" id="invSearch" placeholder="FMTY14, CETES…"></div>
-            <div class="form-group"><label for="invClassFilter">Clase de activo</label>
-              <select id="invClassFilter"><option value="all">Todas</option><option>ETF</option><option>FIBRA</option><option>Acción</option><option value="Fija">Renta fija</option></select></div>
-          </div>
-          <div class="table-wrap">
-            <table id="investmentsTable" class="tabla-compacta">
-              <thead><tr><th>Fecha</th><th>Tipo</th><th>Activo / Clase</th><th>Plataforma</th><th>Monto</th><th>Cantidad</th><th>Precio compra</th><th>Dividendo</th><th>Estado</th><th>Acciones</th></tr></thead>
-              <tbody id="investmentsTableBody"></tbody>
-            </table>
-          </div>
-          <div class="pagination" id="investmentsPagination"></div>
-        </div>
+        <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>La renta fija solo devenga desde la fecha en que registraste cada inversión: monto × ((1 + tasa/365) elevado a los días transcurridos, con tope en el plazo, − 1), menos ISR proporcional. La ganancia que traía tu hoja de Sheets ya no se toma como cobrada; lo que ganarías al vencimiento se muestra aparte como proyectado. Los dividendos solo cuentan como cobrados si su fecha está entre tu compra y hoy; los de fecha futura quedan programados y los anteriores a tu compra no cuentan.</p></details>
+        
+        
 
-        <div class="dashboard-grid">
-          <div class="card">
-            <h3 class="card-title">💰 Ventas registradas</h3>
-            <div class="table-wrap"><table class="tabla-compacta">
-              <thead><tr><th>Fecha</th><th>Activo</th><th>Precio</th><th>Cantidad</th><th>Ganancia</th><th>Acciones</th></tr></thead>
-              <tbody id="salesTableBody"></tbody>
-            </table></div>
-            <div class="pagination" id="salesPagination"></div>
-          </div>
-          <div class="card">
-            <h3 class="card-title">💎 Dividendos cobrados</h3>
-            <div class="table-wrap"><table class="tabla-compacta">
-              <thead><tr><th>Fecha</th><th>Activo</th><th>Monto</th><th>Yield</th><th>Frecuencia</th><th>Acciones</th></tr></thead>
-              <tbody id="dividendsTableBody"></tbody>
-            </table></div>
-            <div class="pagination" id="dividendsPagination"></div>
-          </div>
+        
+      
+        <!-- INICIO: accesos a detalle en modales (v10) -->
+        <div class="accesos-grid">
+          <button class="acceso-card" type="button" data-sheet="sheetInvGraficas" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📊</span><span class="acceso-texto"><span class="acceso-titulo">Distribución y rendimiento</span><span class="acceso-resumen" id="resumenInvGraficas"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetInversiones" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📋</span><span class="acceso-texto"><span class="acceso-titulo">Mis inversiones</span><span class="acceso-resumen" id="resumenInversiones"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetVentas" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💰</span><span class="acceso-texto"><span class="acceso-titulo">Ventas</span><span class="acceso-resumen" id="resumenVentas"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetDividendos" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💎</span><span class="acceso-texto"><span class="acceso-titulo">Dividendos</span><span class="acceso-resumen" id="resumenDividendos"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
         </div>
+        <!-- FIN: accesos a detalle -->
       </section>
       <!-- ===== FIN: pestaña Inversiones ===== -->
 
@@ -356,7 +205,7 @@
           <div class="kpi"><div class="kpi-label">📊 Rendimiento %</div><div class="kpi-value" id="portfolioReturnPct">0%</div></div>
           <div class="kpi"><div class="kpi-label">🎯 ROI Global (con dividendos)</div><div class="kpi-value" id="portfolioROI">0%</div></div>
           <div class="kpi"><div class="kpi-label">🔄 Diversificación</div><div class="kpi-value" id="diversificationScore">0/100</div></div>
-          <div class="kpi"><div class="kpi-label">💎 Dividendos/año estimados</div><div class="kpi-value money" id="portfolioDivYear">$0.00</div></div>
+          <div class="kpi"><div class="kpi-label">💎 Dividendos estimados resto del año (aún no cobrados)</div><div class="kpi-value money" id="portfolioDivYear">$0.00</div></div>
         </div>
 
         <div class="card">
@@ -371,39 +220,24 @@
           </p>
           <p class="small" id="lastPriceUpdate">Sin actualización registrada todavía.</p>
           <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula la plusvalía</summary><p>Plusvalía = valor de hoy (precio actual × títulos) menos lo que te costó, con comisiones. Sin precio de hoy capturado se ve en $0: no es que no haya ganado, es que falta el precio.</p></details>
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calculan dividendos y renta fija</summary><p>Dividendos cobrados: solo pagos registrados con fecha desde tu compra hasta hoy. El estimado de dividendos es solo para lo que falta del año, prorrateado por los días restantes y la frecuencia de pago, con el yield que tú capturaste por posición (si no capturas yield, no se estima nada): es estimado, aún no cobrado, y no suma en tu rendimiento. La renta fija vale principal + lo devengado desde el registro de cada inversión − ISR devengado; lo proyectado al vencimiento va aparte y tampoco suma como cobrado.</p></details>
         </div>
 
-        <div class="dashboard-grid">
-          <div class="card"><h3 class="card-title">📊 Composición por clase (ETF / FIBRA / Acción / Renta fija)</h3><div class="chart-container" id="portfolioCompositionChart"></div></div>
-          <div class="card"><h3 class="card-title">📈 Evolución del Portafolio</h3><div class="chart-container" id="portfolioEvolutionChart"></div></div>
-        </div>
-        <div class="dashboard-grid">
-          <div class="card"><h3 class="card-title">🥧 Composición por activo</h3><div class="chart-container" id="portfolioAssetChart"></div></div>
-          <div class="card">
-            <h3 class="card-title">🔍 Análisis de Concentración</h3>
-            <div id="concentrationAnalysis"></div>
-          </div>
-        </div>
+        
+        
 
-        <div class="card">
-          <h3 class="card-title">📋 Detalle por posición (costo promedio y plusvalía)</h3>
-          <div class="table-wrap">
-            <table class="tabla-compacta">
-              <thead><tr><th>Activo</th><th>Clase</th><th>Cantidad</th><th>Costo promedio</th><th>Precio actual</th><th>Valor actual</th><th>Plusvalía $</th><th>Plusvalía %</th><th>Dividendo</th><th>Próximo est.</th></tr></thead>
-              <tbody id="positionsTableBody"></tbody>
-            </table>
-          </div>
-        </div>
+        
 
-        <div class="card">
-          <h3 class="card-title">📋 Detalle por clase de activo</h3>
-          <div class="table-wrap">
-            <table id="portfolioDetailTableInner" class="tabla-compacta">
-              <thead><tr><th>Clase</th><th>Invertido</th><th>Valor Actual</th><th>% Portafolio</th><th>Plusvalía</th><th>Posiciones</th></tr></thead>
-              <tbody id="portfolioDetailTableBody"></tbody>
-            </table>
-          </div>
+        
+      
+        <!-- INICIO: accesos a detalle en modales (v10) -->
+        <div class="accesos-grid">
+          <button class="acceso-card" type="button" data-sheet="sheetPosiciones" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📋</span><span class="acceso-texto"><span class="acceso-titulo">Detalle por posición</span><span class="acceso-resumen" id="resumenPosiciones"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetComposicion" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📊</span><span class="acceso-texto"><span class="acceso-titulo">Composición (clase y activo)</span><span class="acceso-resumen" id="resumenComposicion"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetEvolucion" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📈</span><span class="acceso-texto"><span class="acceso-titulo">Evolución</span><span class="acceso-resumen" id="resumenEvolucion"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetConcentracion" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🔍</span><span class="acceso-texto"><span class="acceso-titulo">Concentración y detalle por clase</span><span class="acceso-resumen" id="resumenConcentracion"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
         </div>
+        <!-- FIN: accesos a detalle -->
       </section>
       <!-- ===== FIN: pestaña Portafolio ===== -->
 
@@ -458,20 +292,9 @@
           <!-- FIN: caja beneficio fiscal PPR -->
           <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula la distribución 50/30/20</summary><p>De cada nómina: 50% gastos base, 30% personales y 20% apartado. El apartado va a GBM o a tu fondo DIDI/Nu según elijas en cada nómina; la app sugiere alternar una quincena y otra.</p></details>
 
-          <div class="card" style="box-shadow:none;border:1px solid var(--gray-light);">
-            <h3 class="card-title">💡 Consejos de Inversión a Largo Plazo</h3>
-            <div class="investment-advice-item"><strong>📊 Diversificación:</strong> reparte entre ETF, FIBRAs, acciones y renta fija; revisa la composición en Portafolio.</div>
-            <div class="investment-advice-item"><strong>⏰ Interés compuesto:</strong> constancia mensual y reinversión de dividendos pesan más que atinarle al precio.</div>
-            <div class="investment-advice-item"><strong>🛡️ Fondo de emergencia:</strong> asegura 3-6 meses de gastos base en algo líquido antes de arriesgar más.</div>
-            <div class="investment-advice-item"><strong>📈 DCA:</strong> invierte la misma cantidad cada nómina; promedias costo y reduces el riesgo de entrar caro.</div>
-          </div>
+          
 
-          <h3 class="card-title" style="margin-top:20px;">🧾 Historial de distribuciones 50/30/20</h3>
-          <div class="table-wrap"><table class="tabla-compacta">
-            <thead id="budgetHistoryHead"></thead>
-            <tbody id="budgetHistoryBody"></tbody>
-          </table></div>
-          <div class="pagination" id="budgetHistoryPagination"></div>
+          
         </div>
         <!-- ======================================================
              INICIO: Mi despensa (checklist dentro de Presupuesto)
@@ -480,12 +303,16 @@
              esta vez en vez de los $2,000 parejos. El contenido
              lo pinta renderDespensa() en app.js.
              ====================================================== -->
-        <div class="card" id="despensaCard">
-          <h3 class="card-title">🛒 Mi despensa</h3>
-          <div id="despensaPanel"></div>
-          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>La lista de compra suma lo que falta completo y lo que queda poco a la mitad de su precio. Los días de comida promedian cuánto dura lo que tienes; si capturas tus días a mano, ese número manda.</p></details>
-        </div>
+        
         <!-- ===== FIN: Mi despensa ===== -->
+      
+        <!-- INICIO: accesos a detalle en modales (v10) -->
+        <div class="accesos-grid">
+          <button class="acceso-card" type="button" data-sheet="sheetHistorialDistribuciones" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🧾</span><span class="acceso-texto"><span class="acceso-titulo">Historial de distribuciones</span><span class="acceso-resumen" id="resumenHistorialDistribuciones"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetDespensa" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🛒</span><span class="acceso-texto"><span class="acceso-titulo">Mi despensa</span><span class="acceso-resumen" id="resumenDespensa"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetConsejosInversion" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💡</span><span class="acceso-texto"><span class="acceso-titulo">Consejos de inversión</span><span class="acceso-resumen" id="resumenConsejosInversion"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+        </div>
+        <!-- FIN: accesos a detalle -->
       </section>
       <!-- ===== FIN: pestaña Presupuesto ===== -->
 
@@ -495,7 +322,507 @@
       <section id="savings" class="tab-content">
         <div class="card">
           <h3 class="card-title">🎯 Plan de Ahorro Detallado para Metas</h3>
-          <p class="muted" style="margin-bottom:20px;">Define una meta y crea un plan realista que ajuste tu presupuesto. El reparto base/personal dice de qué bolsa sale el ahorro (ej. carro: parte trabajo/base y parte personal).</p>
+          
+        </div>
+      
+          <div id="resumenMetas" class="resumen-seccion"></div>
+
+        <!-- INICIO: accesos a detalle en modales (v10) -->
+        <div class="accesos-grid">
+          <button class="acceso-card" type="button" data-sheet="sheetCalculadora" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🎯</span><span class="acceso-texto"><span class="acceso-titulo">Nueva meta / calculadora</span><span class="acceso-resumen" id="resumenCalculadora"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetMetas" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📋</span><span class="acceso-texto"><span class="acceso-titulo">Mis metas</span><span class="acceso-resumen" id="resumenMetasAcceso"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+        </div>
+        <!-- FIN: accesos a detalle -->
+      </section>
+      <!-- ===== FIN: pestaña Plan de Ahorro ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Reportes & Análisis
+           ====================================================== -->
+      <section id="reports" class="tab-content">
+        <div id="resumenAlertasCriticas" class="resumen-seccion"></div>
+
+        <!-- INICIO: accesos a detalle en modales (v10) -->
+        <div class="accesos-grid">
+          <button class="acceso-card" type="button" data-sheet="sheetRepGenerar" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📄</span><span class="acceso-texto"><span class="acceso-titulo">Generar reporte</span><span class="acceso-resumen" id="resumenRepGenerar"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetRepAlertas" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🚨</span><span class="acceso-texto"><span class="acceso-titulo">Alertas</span><span class="acceso-resumen" id="resumenRepAlertas"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetRepConsejos" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💡</span><span class="acceso-texto"><span class="acceso-titulo">Consejos completo</span><span class="acceso-resumen" id="resumenRepConsejos"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetDesglose" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📅</span><span class="acceso-texto"><span class="acceso-titulo">Desglose por año</span><span class="acceso-resumen" id="resumenRepDesglose"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetRepAnalisisCompleto" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📊</span><span class="acceso-texto"><span class="acceso-titulo">Análisis financiero completo</span><span class="acceso-resumen" id="resumenRepAnalisisCompleto"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetRepReducir" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🔍</span><span class="acceso-texto"><span class="acceso-titulo">Dónde reducir gastos</span><span class="acceso-resumen" id="resumenRepReducir"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetRepAvanzado" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📊</span><span class="acceso-texto"><span class="acceso-titulo">Análisis avanzado</span><span class="acceso-resumen" id="resumenRepAvanzado"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetRepSupervivencia" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🎯</span><span class="acceso-texto"><span class="acceso-titulo">Supervivencia</span><span class="acceso-resumen" id="resumenRepSupervivencia"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+        </div>
+        <!-- FIN: accesos a detalle -->
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </section>
+      <!-- ===== FIN: pestaña Reportes ===== -->
+
+      <!-- ======================================================
+           INICIO: pestaña Ajustes
+           ====================================================== -->
+      <section id="settings" class="tab-content">
+        <!-- INICIO: accesos a detalle en modales (v10) -->
+        <div class="accesos-grid">
+          <button class="acceso-card" type="button" data-sheet="sheetAjustesTarjeta" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">💳</span><span class="acceso-texto"><span class="acceso-titulo">Tarjeta y nómina</span><span class="acceso-resumen" id="resumenAjustesTarjeta"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetAjustesDistribucion" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">⚖️</span><span class="acceso-texto"><span class="acceso-titulo">Distribución, PPR y emergencia</span><span class="acceso-resumen" id="resumenAjustesDistribucion"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetPrivacidad" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">🔐</span><span class="acceso-texto"><span class="acceso-titulo">Privacidad y datos</span><span class="acceso-resumen" id="resumenPrivacidad"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+          <button class="acceso-card" type="button" data-sheet="sheetImportarExportar" aria-haspopup="dialog"><span class="acceso-icono" aria-hidden="true">📥</span><span class="acceso-texto"><span class="acceso-titulo">Importar / exportar respaldo</span><span class="acceso-resumen" id="resumenImportarExportar"></span></span><span class="acceso-flecha" aria-hidden="true">›</span></button>
+        </div>
+        <!-- FIN: accesos a detalle -->
+
+      </section>
+      <!-- ===== FIN: pestaña Ajustes ===== -->
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       INICIO: modales hoja de detalle por sección (v10)
+       Qué hace: cada sección muestra resumen + botones y el
+       detalle vive aquí, en hojas que se abren con esos
+       botones. Son las mismas tarjetas e ids de antes,
+       solo movidas: ningún cálculo cambió.
+       ============================================================ -->
+
+  <!-- INICIO: modal hoja 🧺 Bolsas 50/30/20 (v10) -->
+  <div id="sheetBolsas" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetBolsasTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetBolsasTitle">🧺 Bolsas 50/30/20</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🧺 Bolsas 50/30/20">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+            <h3 class="card-title" id="bolsasTitle">🧺 Bolsas: base, personales e inversión apartada</h3>
+            <div id="bolsasPanel"></div>
+            <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Cada ingreso distribuido suma a base, personales e inversión apartada; los gastos restan de su bolsa. Lo apartado no cuenta como dinero para gastar.</p></details>
+            <div class="toolbar" style="margin-top:10px;">
+              <button id="adjustBolsaBtn" class="btn btn-outline-dark btn-sm" type="button">✏️ Ajuste manual de bolsa</button>
+            </div>
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🧺 Bolsas 50/30/20 -->
+
+  <!-- INICIO: modal hoja 💧 Liquidez y fondo de emergencia (v10) -->
+  <div id="sheetLiquidez" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetLiquidezTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetLiquidezTitle">💧 Liquidez y fondo de emergencia</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💧 Liquidez y fondo de emergencia">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+            <h3 class="card-title">💧 Liquidez y fondo de emergencia</h3>
+            <div id="liquidezPanel"></div>
+            <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Tu fondo de emergencia es solo tu dinero en DIDI + Nu, valuado por fecha de registro: principal + lo devengado desde que registraste cada inversión − ISR devengado. La ganancia proyectada de tu hoja ya no infla el fondo. La meta es tu gasto base mensual de referencia por los meses que elegiste en Ajustes; GBM va a largo plazo y no cuenta.</p></details>
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💧 Liquidez y fondo de emergencia -->
+
+  <!-- INICIO: modal hoja 📅 Desglose por año (v10) -->
+  <div id="sheetDesglose" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetDesgloseTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetDesgloseTitle">📅 Desglose por año</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📅 Desglose por año">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <div class="card-title card-title-flex">
+            <span>📅 Desglose por año</span>
+            <div class="form-group" style="margin:0;">
+              <label for="yearSelector">Ver año:</label>
+              <select id="yearSelector"></select>
+            </div>
+          </div>
+          <p class="small muted">Elige un año para ver sus bolsas, su balance mensual y su flujo. Nada se borra al cambiar de año: al entrar 2027, el dinero nuevo se desglosa aparte y 2026 queda intacto para revisarlo cuando quieras. «Todos los años» muestra el acumulado.</p>
+          <div id="desgloseAnualPanel"></div>
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Cada año suma solo sus entradas y salidas: 2027 no suma lo de 2026. Tu acumulado de todos los años se conserva aparte y no se borra al cambiar de año.</p></details>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📅 Desglose por año -->
+
+  <!-- INICIO: modal hoja 💡 Consejos según tu comportamiento (v10) -->
+  <div id="sheetConsejos" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetConsejosTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetConsejosTitle">💡 Consejos según tu comportamiento</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💡 Consejos según tu comportamiento">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <h3 class="card-title">💡 Consejos según tu comportamiento</h3>
+          <div id="consejosResumen"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💡 Consejos según tu comportamiento -->
+
+  <!-- INICIO: modal hoja 📉 Déficit / superávit y gráficas (v10) -->
+  <div id="sheetDeficit" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetDeficitTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetDeficitTitle">📉 Déficit / superávit y gráficas</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📉 Déficit / superávit y gráficas">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <h3 class="card-title">📉 Déficit / Superávit del Mes</h3>
+          <div class="month-selector-container">
+            <div>
+              <label for="monthSelector">Seleccionar Mes:</label>
+              <select id="monthSelector"></select>
+            </div>
+            <div id="previousMonthBalanceContainer"></div>
+          </div>
+          <div class="dashboard-grid">
+            <div style="text-align:center;padding:20px;">
+              <div style="font-size:2.6rem;font-weight:700;" class="money" id="monthlyDeficitValue">$0.00</div>
+              <div style="color:var(--gray);" id="monthlyDeficitLabel">Balance Mensual</div>
+              <div id="monthlyDeficitStatus" style="margin-top:10px;"></div>
+              <div style="margin-top:5px;font-size:.85rem;color:var(--gray);" id="monthlyDeficitMonth"></div>
+            </div>
+            <div>
+              <div class="monthly-breakdown">
+                <div class="monthly-item"><div class="monthly-item-label">Ingresos del Mes</div><div class="monthly-item-value positive money" id="monthlyIncome">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Gastos del Mes</div><div class="monthly-item-value negative money" id="monthlyExpenses">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Gastos Esenciales</div><div class="monthly-item-value money" id="monthlyEssential">$0.00</div></div>
+                <div class="monthly-item"><div class="monthly-item-label">Gastos Prescindibles</div><div class="monthly-item-value money" id="monthlyDiscretionary">$0.00</div></div>
+              </div>
+              <div id="deficitAdvice" style="margin-top:15px;"></div>
+            </div>
+          </div>
+        </div><div class="dashboard-grid sheet-grid"><div class="card">
+            <h3 class="card-title">🥧 Distribución de Gastos</h3>
+            <div class="filters">
+              <div class="form-group">
+                <label for="expenseChartMonthSelector">Filtrar por mes:</label>
+                <select id="expenseChartMonthSelector"><option value="all">Todos los meses</option></select>
+              </div>
+            </div>
+            <div class="chart-container-large" id="expensesDistributionChart"></div>
+          </div>
+<div class="card">
+            <h3 class="card-title">📈 Flujo Mensual</h3>
+            <div class="chart-container-large" id="monthlyFlowChart"></div>
+          </div></div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📉 Déficit / superávit y gráficas -->
+
+  <!-- INICIO: modal hoja 🧾 Transacciones (v10) -->
+  <div id="sheetTransacciones" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetTransaccionesTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetTransaccionesTitle">🧾 Transacciones</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🧾 Transacciones">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <div class="card-title card-title-flex">
+            <span>📝 Registro de Transacciones</span>
+            <div class="toolbar">
+              <button id="addIncomeBtn" class="btn btn-success" type="button">+ Ingreso</button>
+              <button id="addExpenseBtn" class="btn btn-danger" type="button">+ Gasto</button>
+              <button id="addPaymentBtn" class="btn btn-warning" type="button">💳 Pago</button>
+              <button id="addDebtBtn" class="btn btn-primary" type="button">🏦 Registrar Deuda</button>
+            </div>
+          </div>
+          <div class="filters">
+            <div class="form-group"><label for="txSearch">🔎 Buscar</label><input type="search" id="txSearch" placeholder="Descripción, categoría…"></div>
+            <div class="form-group"><label for="txMonthFilter">Mes</label><select id="txMonthFilter"><option value="all">Todos</option></select></div>
+            <div class="form-group"><label for="txCategoryFilter">Categoría</label><select id="txCategoryFilter"><option value="all">Todas</option></select></div>
+            <div class="form-group"><label for="txTypeFilter">Tipo</label>
+              <select id="txTypeFilter"><option value="all">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option></select></div>
+          </div>
+          <div class="table-wrap">
+            <table id="transactionsTable" class="tabla-compacta">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Método / Bolsa</th><th>Monto</th><th>Acciones</th></tr></thead>
+              <tbody id="transactionsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="transactionsPagination"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🧾 Transacciones -->
+
+  <!-- INICIO: modal hoja 🎯 Presupuestos y recurrentes (v10) -->
+  <div id="sheetPresupuestos" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetPresupuestosTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetPresupuestosTitle">🎯 Presupuestos y recurrentes</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🎯 Presupuestos y recurrentes">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <div class="card-title card-title-flex">
+            <span>🎯 Presupuestos detallados del mes</span>
+            <button id="editBudgetsBtn" class="btn btn-primary btn-sm" type="button">✏️ Editar presupuestos</button>
+          </div>
+          <p class="small muted">Tus cifras de referencia (renta, despensa, creatina, snacks, hormiga, seguro, internet, gas y luz) como límites editables. Actívalos en «Editar presupuestos»; no son movimientos precargados.</p>
+          <div id="budgetsPanel"></div>
+        </div><div class="card">
+          <div class="card-title card-title-flex">
+            <span>🔁 Gastos recurrentes (renta, internet, gas, luz, seguro…)</span>
+            <div class="toolbar">
+              <button id="applyRecurrentsBtn" class="btn btn-success btn-sm" type="button">✅ Aplicar los de este mes</button>
+              <button id="addRecurrentBtn" class="btn btn-primary btn-sm" type="button">+ Nueva plantilla</button>
+            </div>
+          </div>
+          <div id="recurrentsPanel"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🎯 Presupuestos y recurrentes -->
+
+  <!-- INICIO: modal hoja 💳 Deudas (v10) -->
+  <div id="sheetDeudas" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetDeudasTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetDeudasTitle">💳 Deudas</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💳 Deudas">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <div class="card-title card-title-flex">
+            <span>🏦 Control de Deudas y compromisos</span>
+            <div class="toolbar">
+              <button id="addCarInsuranceBtn" class="btn btn-warning btn-sm" type="button">🚗 Seguro del carro (anual)</button>
+              <button id="viewAmortizationBtn" class="btn btn-primary btn-sm" type="button">📊 Ver Amortización</button>
+            </div>
+          </div>
+          <p class="small muted">Aquí entra el seguro del carro: renovación anual cargada a la tarjeta y pago mes con mes.</p>
+          <div class="table-wrap">
+            <table id="debtsTable" class="tabla-compacta">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Monto Original</th><th>Saldo Actual</th><th>Pago Mensual</th><th>Tasa %</th><th>Vence</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="debtsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="debtsPagination"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💳 Deudas -->
+
+  <!-- INICIO: modal hoja 🧾 Historial de pagos (v10) -->
+  <div id="sheetPagos" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetPagosTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetPagosTitle">🧾 Historial de pagos</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🧾 Historial de pagos">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <h3 class="card-title">🧾 Historial de pagos y liquidaciones</h3>
+          <div class="table-wrap">
+            <table class="tabla-compacta">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Método</th><th>Monto</th><th>Acciones</th></tr></thead>
+              <tbody id="paymentsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="paymentsPagination"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🧾 Historial de pagos -->
+
+  <!-- INICIO: modal hoja 📊 Distribución y rendimiento (v10) -->
+  <div id="sheetInvGraficas" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetInvGraficasTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetInvGraficasTitle">📊 Distribución y rendimiento</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📊 Distribución y rendimiento">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="dashboard-grid sheet-grid"><div class="card"><h3 class="card-title">📊 Distribución de Inversiones</h3><div class="chart-container" id="investmentDistributionChart"></div></div>
+<div class="card"><h3 class="card-title">📈 Rendimiento por Tipo</h3><div class="chart-container" id="performanceByTypeChart"></div><p class="small muted" id="performanceByTypeNote" style="margin-top:8px;">ℹ️ Plusvalía % por clase (ETF / FIBRA / Acción / Renta fija). Si aún no capturas precios de hoy, la plusvalía GBM se ve en 0.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📊 Distribución y rendimiento -->
+
+  <!-- INICIO: modal hoja 📋 Mis inversiones (v10) -->
+  <div id="sheetInversiones" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetInversionesTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetInversionesTitle">📋 Mis inversiones</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📋 Mis inversiones">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <div class="card-title card-title-flex">
+            <span>📋 Historial de Inversiones</span>
+            <div class="toolbar">
+              <button id="addInvestmentBtn" class="btn btn-primary" type="button">+ Nueva Inversión</button>
+              <button id="sellStockBtn" class="btn btn-warning" type="button">💰 Venta</button>
+              <button id="addDividendBtn" class="btn btn-success" type="button">💎 Dividendos</button>
+            </div>
+          </div>
+          <div class="filters">
+            <div class="form-group"><label for="invSearch">🔎 Buscar ticker / tipo</label><input type="search" id="invSearch" placeholder="FMTY14, CETES…"></div>
+            <div class="form-group"><label for="invClassFilter">Clase de activo</label>
+              <select id="invClassFilter"><option value="all">Todas</option><option>ETF</option><option>FIBRA</option><option>Acción</option><option value="Fija">Renta fija</option></select></div>
+          </div>
+          <div class="table-wrap">
+            <table id="investmentsTable" class="tabla-compacta">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Activo / Clase</th><th>Plataforma</th><th>Monto</th><th>Cantidad</th><th>Precio compra</th><th>Dividendo / Devengado</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="investmentsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="investmentsPagination"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📋 Mis inversiones -->
+
+  <!-- INICIO: modal hoja 💰 Ventas registradas (v10) -->
+  <div id="sheetVentas" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetVentasTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetVentasTitle">💰 Ventas registradas</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💰 Ventas registradas">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+            <h3 class="card-title">💰 Ventas registradas</h3>
+            <div class="table-wrap"><table class="tabla-compacta">
+              <thead><tr><th>Fecha</th><th>Activo</th><th>Precio</th><th>Cantidad</th><th>Ganancia</th><th>Acciones</th></tr></thead>
+              <tbody id="salesTableBody"></tbody>
+            </table></div>
+            <div class="pagination" id="salesPagination"></div>
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💰 Ventas registradas -->
+
+  <!-- INICIO: modal hoja 💎 Dividendos (v10) -->
+  <div id="sheetDividendos" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetDividendosTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetDividendosTitle">💎 Dividendos</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💎 Dividendos">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+            <h3 class="card-title">💎 Dividendos cobrados</h3>
+            <p class="small muted" id="dividendsNote"></p>
+            <div class="table-wrap"><table class="tabla-compacta">
+              <thead><tr><th>Fecha</th><th>Activo</th><th>Monto</th><th>Estado</th><th>Yield</th><th>Frecuencia</th><th>Acciones</th></tr></thead>
+              <tbody id="dividendsTableBody"></tbody>
+            </table></div>
+            <div class="pagination" id="dividendsPagination"></div>
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💎 Dividendos -->
+
+  <!-- INICIO: modal hoja 📋 Detalle por posición (v10) -->
+  <div id="sheetPosiciones" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetPosicionesTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetPosicionesTitle">📋 Detalle por posición</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📋 Detalle por posición">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+          <h3 class="card-title">📋 Detalle por posición (costo promedio y plusvalía)</h3>
+          <div class="table-wrap">
+            <table class="tabla-compacta">
+              <thead><tr><th>Activo</th><th>Clase</th><th>Cantidad</th><th>Costo promedio</th><th>Precio actual</th><th>Valor actual</th><th>Plusvalía $</th><th>Plusvalía %</th><th>Dividendo</th><th>Próximo pago est. (no cobrado)</th></tr></thead>
+              <tbody id="positionsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📋 Detalle por posición -->
+
+  <!-- INICIO: modal hoja 📊 Composición (clase y activo) (v10) -->
+  <div id="sheetComposicion" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetComposicionTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetComposicionTitle">📊 Composición (clase y activo)</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📊 Composición (clase y activo)">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="dashboard-grid sheet-grid"><div class="card"><h3 class="card-title">📊 Composición por clase (ETF / FIBRA / Acción / Renta fija)</h3><div class="chart-container" id="portfolioCompositionChart"></div></div>
+<div class="card"><h3 class="card-title">🥧 Composición por activo</h3><div class="chart-container" id="portfolioAssetChart"></div></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📊 Composición (clase y activo) -->
+
+  <!-- INICIO: modal hoja 📈 Evolución del portafolio (v10) -->
+  <div id="sheetEvolucion" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetEvolucionTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetEvolucionTitle">📈 Evolución del portafolio</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📈 Evolución del portafolio">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card"><h3 class="card-title">📈 Evolución del Portafolio</h3><div class="chart-container" id="portfolioEvolutionChart"></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📈 Evolución del portafolio -->
+
+  <!-- INICIO: modal hoja 🔍 Concentración y detalle por clase (v10) -->
+  <div id="sheetConcentracion" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetConcentracionTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetConcentracionTitle">🔍 Concentración y detalle por clase</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🔍 Concentración y detalle por clase">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+            <h3 class="card-title">🔍 Análisis de Concentración</h3>
+            <div id="concentrationAnalysis"></div>
+          </div><div class="card">
+          <h3 class="card-title">📋 Detalle por clase de activo</h3>
+          <div class="table-wrap">
+            <table id="portfolioDetailTableInner" class="tabla-compacta">
+              <thead><tr><th>Clase</th><th>Invertido</th><th>Valor Actual</th><th>% Portafolio</th><th>Plusvalía</th><th>Posiciones</th></tr></thead>
+              <tbody id="portfolioDetailTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🔍 Concentración y detalle por clase -->
+
+  <!-- INICIO: modal hoja 🧾 Historial de distribuciones 50/30/20 (v10) -->
+  <div id="sheetHistorialDistribuciones" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetHistorialDistribucionesTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetHistorialDistribucionesTitle">🧾 Historial de distribuciones 50/30/20</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🧾 Historial de distribuciones 50/30/20">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card"><h3 class="card-title" style="margin-top:20px;">🧾 Historial de distribuciones 50/30/20</h3>
+          <div class="table-wrap"><table class="tabla-compacta">
+            <thead id="budgetHistoryHead"></thead>
+            <tbody id="budgetHistoryBody"></tbody>
+          </table></div>
+          <div class="pagination" id="budgetHistoryPagination"></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🧾 Historial de distribuciones 50/30/20 -->
+
+  <!-- INICIO: modal hoja 🛒 Mi despensa (v10) -->
+  <div id="sheetDespensa" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetDespensaTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetDespensaTitle">🛒 Mi despensa</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🛒 Mi despensa">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card" id="despensaCard">
+          <h3 class="card-title">🛒 Mi despensa</h3>
+          <div id="despensaPanel"></div>
+          <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>La lista de compra suma lo que falta completo y lo que queda poco a la mitad de su precio. Los días de comida promedian cuánto dura lo que tienes; si capturas tus días a mano, ese número manda.</p></details>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🛒 Mi despensa -->
+
+  <!-- INICIO: modal hoja 💡 Consejos de inversión a largo plazo (v10) -->
+  <div id="sheetConsejosInversion" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetConsejosInversionTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetConsejosInversionTitle">💡 Consejos de inversión a largo plazo</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💡 Consejos de inversión a largo plazo">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card" style="box-shadow:none;border:1px solid var(--gray-light);">
+            <h3 class="card-title">💡 Consejos de Inversión a Largo Plazo</h3>
+            <div class="investment-advice-item"><strong>📊 Diversificación:</strong> reparte entre ETF, FIBRAs, acciones y renta fija; revisa la composición en Portafolio.</div>
+            <div class="investment-advice-item"><strong>⏰ Interés compuesto:</strong> constancia mensual y reinversión de dividendos pesan más que atinarle al precio.</div>
+            <div class="investment-advice-item"><strong>🛡️ Fondo de emergencia:</strong> asegura 3-6 meses de gastos base en algo líquido antes de arriesgar más.</div>
+            <div class="investment-advice-item"><strong>📈 DCA:</strong> invierte la misma cantidad cada nómina; promedias costo y reduces el riesgo de entrar caro.</div>
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💡 Consejos de inversión a largo plazo -->
+
+  <!-- INICIO: modal hoja 🎯 Nueva meta / calculadora (v10) -->
+  <div id="sheetCalculadora" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetCalculadoraTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetCalculadoraTitle">🎯 Nueva meta / calculadora</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🎯 Nueva meta / calculadora">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card"><p class="muted" style="margin-bottom:20px;">Define una meta y crea un plan realista que ajuste tu presupuesto. El reparto base/personal dice de qué bolsa sale el ahorro (ej. carro: parte trabajo/base y parte personal).</p>
           <div class="form-row">
             <div class="form-group"><label for="goalName">🏠 Nombre de la Meta</label><input type="text" id="goalName" placeholder="Ej: Reparar el carro"></div>
             <div class="form-group"><label for="goalAmount">💰 Costo Total Estimado (MXN)</label><input type="number" id="goalAmount" step="0.01" min="0" placeholder="Ej: 20000"></div>
@@ -562,21 +889,33 @@
             <div id="goalAdvice" style="margin-top:15px;"></div>
           </div>
 
-          <div class="card" style="margin-top:20px;box-shadow:none;border:1px solid var(--gray-light);">
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🎯 Nueva meta / calculadora -->
+
+  <!-- INICIO: modal hoja 📋 Mis metas de ahorro (v10) -->
+  <div id="sheetMetas" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetMetasTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetMetasTitle">📋 Mis metas de ahorro</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📋 Mis metas de ahorro">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card" style="margin-top:20px;box-shadow:none;border:1px solid var(--gray-light);">
             <h3 class="card-title">📋 Mis Metas de Ahorro</h3>
             <div id="savingsGoalsList"></div>
             <details class="como-se-calcula"><summary>ℹ️ Cómo se calcula</summary><p>Lo que falta para la meta se divide entre los meses que quedan; por nómina es ese mensual entre tus nóminas del mes. Los abonos suman a lo ahorrado una sola vez.</p></details>
           </div>
-        </div>
-      </section>
-      <!-- ===== FIN: pestaña Plan de Ahorro ===== -->
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📋 Mis metas de ahorro -->
 
-      <!-- ======================================================
-           INICIO: pestaña Reportes & Análisis
-           ====================================================== -->
-      <section id="reports" class="tab-content">
-        <div class="dashboard-grid">
-          <div class="card">
+  <!-- INICIO: modal hoja 📄 Generar reporte (v10) -->
+  <div id="sheetRepGenerar" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetRepGenerarTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetRepGenerarTitle">📄 Generar reporte</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📄 Generar reporte">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
             <h3 class="card-title">📄 Generar Reportes PDF</h3>
             <div class="form-group">
               <label for="reportType">Tipo de Reporte</label>
@@ -604,18 +943,45 @@
             <button id="generateReportBtn" class="btn btn-primary" type="button">📄 Generar Reporte PDF</button>
             <p class="small muted" style="margin-top:8px;">Se abre la vista de impresión: elige «Guardar como PDF». Todo se genera en tu dispositivo.</p>
           </div>
-          <div class="card">
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📄 Generar reporte -->
+
+  <!-- INICIO: modal hoja 🚨 Alertas financieras (v10) -->
+  <div id="sheetRepAlertas" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetRepAlertasTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetRepAlertasTitle">🚨 Alertas financieras</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🚨 Alertas financieras">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
             <h3 class="card-title">🚨 Alertas Financieras</h3>
             <div id="financialAlerts"></div>
           </div>
-        </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🚨 Alertas financieras -->
 
-        <div class="card">
+  <!-- INICIO: modal hoja 💡 Consejos según tu comportamiento (completo) (v10) -->
+  <div id="sheetRepConsejos" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetRepConsejosTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetRepConsejosTitle">💡 Consejos según tu comportamiento (completo)</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💡 Consejos según tu comportamiento (completo)">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
           <h3 class="card-title">💡 Consejos según tu comportamiento (completo)</h3>
           <div id="consejosCompletos"></div>
         </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💡 Consejos según tu comportamiento (completo) -->
 
-        <div class="card">
+  <!-- INICIO: modal hoja 📊 Análisis financiero completo (v10) -->
+  <div id="sheetRepAnalisisCompleto" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetRepAnalisisCompletoTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetRepAnalisisCompletoTitle">📊 Análisis financiero completo</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📊 Análisis financiero completo">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
           <div class="card-title card-title-flex">
             <span>📊 Análisis Financiero Completo (ROI, Déficit, Eficiencia)</span>
             <div class="form-group" style="margin:0;">
@@ -635,13 +1001,31 @@
           <div id="analysisIncomeByType" style="margin-top:15px;"></div>
           <div id="analysisRecommendations" style="margin-top:15px;"></div>
         </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📊 Análisis financiero completo -->
 
-        <div class="card">
+  <!-- INICIO: modal hoja 🔍 Dónde reducir gastos (v10) -->
+  <div id="sheetRepReducir" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetRepReducirTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetRepReducirTitle">🔍 Dónde reducir gastos</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🔍 Dónde reducir gastos">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
           <h3 class="card-title">🔍 ¿Dónde Puedo Reducir Mis Gastos?</h3>
           <div id="expenseReductionAnalysis"></div>
         </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🔍 Dónde reducir gastos -->
 
-        <div class="card">
+  <!-- INICIO: modal hoja 📊 Análisis financiero avanzado (v10) -->
+  <div id="sheetRepAvanzado" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetRepAvanzadoTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetRepAvanzadoTitle">📊 Análisis financiero avanzado</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📊 Análisis financiero avanzado">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
           <h3 class="card-title">📊 Análisis Financiero Avanzado</h3>
           <div class="dashboard-grid">
             <div class="chart-container-large" id="financialAnalysisChart"></div>
@@ -651,8 +1035,17 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📊 Análisis financiero avanzado -->
 
-        <div class="card">
+  <!-- INICIO: modal hoja 🎯 Supervivencia (v10) -->
+  <div id="sheetRepSupervivencia" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetRepSupervivenciaTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetRepSupervivenciaTitle">🎯 Supervivencia</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🎯 Supervivencia">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
           <h3 class="card-title">🎯 Dashboard de Supervivencia</h3>
           <div class="kpi-grid">
             <div class="kpi"><div class="kpi-label">💰 Mínimo Semanal</div><div class="kpi-value money" id="weeklyMinimum">$0.00</div></div>
@@ -662,30 +1055,75 @@
           </div>
           <div id="survivalAnalysis"></div>
         </div>
-      </section>
-      <!-- ===== FIN: pestaña Reportes ===== -->
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🎯 Supervivencia -->
 
-      <!-- ======================================================
-           INICIO: pestaña Ajustes
-           ====================================================== -->
-      <section id="settings" class="tab-content">
-        <div class="dashboard-grid">
-          <div class="card">
-            <h3 class="card-title">💳 Tarjeta y nómina</h3>
-            <form id="settingsForm">
+  <!-- INICIO: modal hoja 🔐 Privacidad y datos (v10) -->
+  <div id="sheetPrivacidad" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetPrivacidadTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetPrivacidadTitle">🔐 Privacidad y datos</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 🔐 Privacidad y datos">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card">
+            <h3 class="card-title">🔐 Privacidad y datos</h3>
+            <p class="small">GitHub Pages solo publica el <strong>código</strong> de la app. Tus movimientos, inversiones y metas se guardan en el <strong>localStorage de tu navegador</strong> y no se suben a ningún servidor.</p>
+            <ul class="small" style="margin:10px 0 10px 18px;">
+              <li>Si cambias de celular o borras datos del navegador, necesitas tu respaldo JSON.</li>
+              <li>Exporta un respaldo completo seguido (botón «Respaldo y datos»).</li>
+              <li>Highcharts se carga por CDN; sin red, la app sigue funcionando sin gráficas.</li>
+            </ul>
+            
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 🔐 Privacidad y datos -->
+
+  <!-- INICIO: modal hoja 📥 Importar / exportar respaldo (v10) -->
+  <div id="sheetImportarExportar" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetImportarExportarTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetImportarExportarTitle">📥 Importar / exportar respaldo</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 📥 Importar / exportar respaldo">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card"><h3 class="card-title">📥 Importar / exportar respaldo</h3><div class="toolbar">
+              <button id="settingsImportBtn" class="btn btn-primary" type="button">📥 Importar desde Google Sheets</button>
+              <button id="settingsDataBtn" class="btn btn-outline-dark" type="button">💾 Respaldo y datos</button>
+            </div>
+            <div id="dataSummary" style="margin-top:14px;"></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 📥 Importar / exportar respaldo -->
+
+  <!-- INICIO: hojas de ajustes dentro del mismo formulario (v10) -->
+  <form id="settingsForm">
+  <!-- INICIO: modal hoja 💳 Tarjeta y nómina (v10) -->
+  <div id="sheetAjustesTarjeta" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetAjustesTarjetaTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetAjustesTarjetaTitle">💳 Tarjeta y nómina</h3><button class="close-modal" data-close type="button" aria-label="Cerrar 💳 Tarjeta y nómina">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card"><h3 class="card-title">💳 Tarjeta y nómina</h3>
               <div class="form-row">
                 <div class="form-group"><label for="cfgCorteDia">Día de corte</label><input type="number" id="cfgCorteDia" min="1" max="31"></div>
                 <div class="form-group"><label for="cfgPagoDia">Día límite de pago (mes siguiente)</label><input type="number" id="cfgPagoDia" min="1" max="31"></div>
               </div>
-              <div class="form-row">
-                <div class="form-group"><label for="cfgFrecuenciaNomina">Frecuencia de nómina</label>
+              <div class="form-row"><div class="form-group"><label for="cfgFrecuenciaNomina">Frecuencia de nómina</label>
                   <select id="cfgFrecuenciaNomina">
                     <option value="semanal">Semanal</option>
                     <option value="quincenal">Quincenal</option>
                     <option value="mensual">Mensual</option>
-                  </select></div>
-                <div class="form-group"><label for="cfgMesesEmergencia">Meses de fondo de emergencia</label><input type="number" id="cfgMesesEmergencia" min="1" max="12" step="1"></div>
-              </div>
+                  </select></div></div><button class="btn btn-primary" type="submit">💾 Guardar ajustes</button></div>
+      </div>
+    </div>
+  </div>
+  <!-- FIN: modal hoja 💳 Tarjeta y nómina -->
+
+  <!-- INICIO: modal hoja ⚖️ Distribución, PPR y emergencia (v10) -->
+  <div id="sheetAjustesDistribucion" class="modal sheet-modal" role="dialog" aria-modal="true" aria-labelledby="sheetAjustesDistribucionTitle">
+    <div class="modal-content wide sheet-content">
+      <div class="modal-header sheet-header"><h3 id="sheetAjustesDistribucionTitle">⚖️ Distribución, PPR y emergencia</h3><button class="close-modal" data-close type="button" aria-label="Cerrar ⚖️ Distribución, PPR y emergencia">&times;</button></div>
+      <div class="modal-body sheet-body">
+<div class="card"><h3 class="card-title">⚖️ Distribución, PPR y emergencia</h3><div class="form-group"><label for="cfgMesesEmergencia">Meses de fondo de emergencia</label><input type="number" id="cfgMesesEmergencia" min="1" max="12" step="1"></div>
               <!-- INICIO: fondo de emergencia = solo DIDI+Nu (v7) -->
               <h4 style="margin:12px 0 8px;">🛟 Fondo de emergencia (solo DIDI + Nu)</h4>
               <div class="form-group">
@@ -712,27 +1150,14 @@
               <!-- FIN: % PPR -->
               <p class="small muted" id="cfgDistribucionNota"></p>
               <button class="btn btn-primary" type="submit">💾 Guardar ajustes</button>
-            </form>
-          </div>
-          <div class="card">
-            <h3 class="card-title">🔐 Privacidad y datos</h3>
-            <p class="small">GitHub Pages solo publica el <strong>código</strong> de la app. Tus movimientos, inversiones y metas se guardan en el <strong>localStorage de tu navegador</strong> y no se suben a ningún servidor.</p>
-            <ul class="small" style="margin:10px 0 10px 18px;">
-              <li>Si cambias de celular o borras datos del navegador, necesitas tu respaldo JSON.</li>
-              <li>Exporta un respaldo completo seguido (botón «Respaldo y datos»).</li>
-              <li>Highcharts se carga por CDN; sin red, la app sigue funcionando sin gráficas.</li>
-            </ul>
-            <div class="toolbar">
-              <button id="settingsImportBtn" class="btn btn-primary" type="button">📥 Importar desde Google Sheets</button>
-              <button id="settingsDataBtn" class="btn btn-outline-dark" type="button">💾 Respaldo y datos</button>
             </div>
-            <div id="dataSummary" style="margin-top:14px;"></div>
-          </div>
-        </div>
-      </section>
-      <!-- ===== FIN: pestaña Ajustes ===== -->
+      </div>
     </div>
   </div>
+  <!-- FIN: modal hoja ⚖️ Distribución, PPR y emergencia -->
+  </form>
+  <!-- FIN: hojas de ajustes -->
+  <!-- ===== FIN: modales hoja de detalle ===== -->
 
   <!-- ============================================================
        INICIO: modales
@@ -814,12 +1239,13 @@
             <select id="investmentStatus"><option value="active">Activa</option><option value="sold">Vendida</option><option value="inactive">Inactiva</option></select></div>
           <div class="summary-box">
             <h4>💰 Resumen de la Inversión</h4>
-            <p><strong>ISR a retener (0.5% de la ganancia):</strong> <span id="calculatedTax">$0.00</span></p>
-            <p><strong>Ganancia bruta del plazo:</strong> <span id="calculatedEarnings">$0.00</span></p>
-            <p><strong>Ganancia neta:</strong> <span id="calculatedNet">$0.00</span></p>
+            <p><strong>ISR devengado a hoy (0.5% de lo devengado):</strong> <span id="calculatedTax">$0.00</span></p>
+            <p><strong>Devengado a hoy desde el registro:</strong> <span id="calculatedEarnings">$0.00</span></p>
+            <p><strong>Devengado neto a hoy:</strong> <span id="calculatedNet">$0.00</span></p>
+            <p><strong>Al vencimiento ganarías:</strong> <span id="calculatedMaturity">$0.00</span></p>
             <p><strong>Comisión GBM:</strong> <span id="calculatedCommission">$0.00</span></p>
             <div id="compoundInterestInfo" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--gray-light);display:none;">
-              <p class="small" style="color:var(--primary);"><strong>📊 Interés compuesto:</strong></p>
+              <p class="small" style="color:var(--primary);"><strong>📊 Interés compuesto (proyección al vencimiento):</strong></p>
               <p class="small">Tasa diaria: <span id="dailyRate">0%</span></p>
               <p class="small">Monto final: <span id="compoundFinalAmount">$0.00</span></p>
               <p class="small">Tasa efectiva anual: <span id="effectiveAnnualRate">0%</span></p>
@@ -1103,9 +1529,10 @@
             <p><strong>📅 Fecha de compra:</strong> <span id="dividendPurchaseDate">--</span></p>
             <p><strong>💰 Inversión original:</strong> <span id="originalInvestment">$0.00</span></p>
             <p><strong>📊 Rendimiento por dividendo:</strong> <span id="dividendYield">0%</span></p>
-            <p><strong>📈 Proyección anual:</strong> <span id="annualProjection">$0.00</span></p>
-            <p><strong>⏰ Próximo dividendo estimado:</strong> <span id="nextDividend">--</span></p>
-            <p><strong>🎯 Total acumulado en dividendos:</strong> <span id="totalDividendsReceived">$0.00</span></p>
+            <p><strong>📈 Proyección anual estimada (aún no cobrada):</strong> <span id="annualProjection">$0.00</span></p>
+            <p><strong>⏰ Próximo dividendo estimado (aún no cobrado):</strong> <span id="nextDividend">--</span></p>
+            <p><strong>🎯 Total cobrado en dividendos de esta posición:</strong> <span id="totalDividendsReceived">$0.00</span></p>
+            <p class="small muted" id="dividendDateNote"></p>
           </div>
         </form>
       </div>
@@ -1415,9 +1842,9 @@
   <div id="printReport"></div>
 
   <!-- INICIO: scripts locales (rutas relativas) -->
-  <script src="js/datos.js?v=8"></script>
-  <script src="js/analisis.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/datos.js?v=10"></script>
+  <script src="js/analisis.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
   <!-- FIN: scripts locales -->
 </body>
 </html>

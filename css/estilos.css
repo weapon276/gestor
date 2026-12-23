@@ -422,3 +422,65 @@ textarea{min-height:90px;resize:vertical}
 /* ============================================================
    FIN: estilos.css
    ============================================================ */
+
+/* ============================================================
+   INICIO: v10 — resumen corto + botones de acceso y modales hoja
+   Qué hace: cada sección muestra KPIs/resumen y una rejilla de
+   botones grandes; el detalle vive en .sheet-modal (hoja
+   inferior en celular, modal centrado amplio en tablet/PC).
+   ============================================================ */
+
+/* ===== INICIO: rejilla de accesos a detalle ===== */
+.accesos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin:4px 0 24px}
+.acceso-card{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:14px 16px;background:#fff;border:2px solid var(--gray-light);border-radius:14px;box-shadow:var(--shadow);font-family:inherit;text-align:left;cursor:pointer;color:var(--dark);transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.acceso-card:hover{border-color:var(--primary);transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.09)}
+.acceso-card:active{transform:translateY(0)}
+.acceso-icono{font-size:1.7rem;line-height:1;flex:0 0 auto}
+.acceso-texto{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.acceso-titulo{font-family:'Montserrat','Roboto',sans-serif;font-weight:600;font-size:1rem}
+.acceso-resumen{font-size:.86rem;color:var(--gray);word-break:break-word}
+.acceso-resumen:empty{display:none}
+.acceso-flecha{font-size:1.6rem;color:var(--gray);flex:0 0 auto}
+.resumen-seccion{margin-bottom:16px}
+.resumen-seccion:empty{display:none}
+.resumen-seccion .alert{margin-bottom:8px}
+/* ===== FIN: rejilla de accesos ===== */
+
+/* ===== INICIO: modales hoja de detalle ===== */
+.sheet-modal{z-index:900}
+.sheet-content{max-width:1100px}
+.sheet-header{position:sticky;top:0;background:#fff;z-index:2}
+.sheet-header h3{font-size:1.15rem;color:var(--primary)}
+.sheet-header .close-modal{min-width:48px;min-height:48px;font-size:1.8rem;line-height:1}
+.sheet-body{background:#f5f7fa}
+.sheet-body>.card:last-child{margin-bottom:0}
+.sheet-grid{margin-bottom:0}
+@media (max-width:768px){
+  .accesos-grid{grid-template-columns:1fr;gap:10px}
+  .acceso-card{min-height:68px;padding:12px 14px}
+  /* Hoja inferior casi completa, con scroll interno propio */
+  .sheet-modal.open{align-items:flex-end}
+  .sheet-content{height:92dvh;max-height:92dvh;border-radius:18px 18px 0 0}
+  .sheet-body{padding:14px 12px calc(20px + env(safe-area-inset-bottom))}
+  .sheet-body .card{padding:16px 14px;margin-bottom:16px}
+  .sheet-grid{gap:0}
+}
+@media (min-width:769px){
+  .sheet-modal.open{display:flex;align-items:center;justify-content:center}
+  .sheet-content{margin:0;width:min(1100px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
+}
+/* ===== FIN: modales hoja ===== */
+
+@media print{
+  .accesos-grid,.sheet-modal{display:none!important}
+}
+/* ============================================================
+   FIN: v10
+   ============================================================ */
+
+/* INICIO: v10 — sin título duplicado dentro de la hoja
+   El encabezado de la hoja ya nombra el detalle; el título
+   simple de la tarjeta movida se oculta (los títulos con
+   botones, .card-title-flex, se conservan). */
+.sheet-body .card > .card-title:not(.card-title-flex){display:none}
+/* FIN: v10 título duplicado */

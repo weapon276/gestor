@@ -897,10 +897,24 @@ function gfResumenImportacion(datos, presentes){
     var lista = datos[c] || [];
     if (c === 'inversiones'){
       var activas = lista.filter(function(i){ return i.status === 'active'; });
+      /* Renta fija por fecha (v9): la ganancia de la hoja NO se
+         toma tal cual; se recalcula devengada desde la fecha de
+         registro con tasa y plazo. En la vista previa se muestran
+         ambas para que Alan vea la diferencia antes de importar. */
+      var fijasActivas = activas.filter(function(i){ return !i.stockName; });
+      var devengado = 0;
+      if (typeof gfRentaFijaDevengada === 'function'){
+        devengado = fijasActivas.reduce(function(s2, i){
+          return s2 + gfRentaFijaDevengada(i).devengado;
+        }, 0);
+      }
       sumas[c] = [
         {etiqueta:'Monto total', valor:suma(lista, 'amount')},
         {etiqueta:'Activas (' + activas.length + ')', valor:suma(activas, 'amount')},
-        {etiqueta:'Ganancias brutas activas', valor:suma(activas, 'earnings')}
+        {etiqueta:'Ganancia de renta fija según la hoja (NO se usa tal cual)',
+          valor:suma(fijasActivas, 'earnings')},
+        {etiqueta:'Renta fija devengada recalculada por fecha/tasa/plazo',
+          valor:devengado}
       ];
     } else if (c === 'transacciones'){
       sumas[c] = [
@@ -910,7 +924,11 @@ function gfResumenImportacion(datos, presentes){
     } else if (c === 'ventas'){
       sumas[c] = [{etiqueta:'Ganancia/pérdida total', valor:suma(lista, 'profitLoss')}];
     } else if (c === 'dividendos'){
-      sumas[c] = [{etiqueta:'Dividendos totales', valor:suma(lista, 'dividendAmount')}];
+      /* Solo cuentan como cobrados los de fecha entre la compra y
+         hoy (v9); el total del archivo se muestra para verificar
+         contra Sheets y la app clasifica al importar. */
+      sumas[c] = [{etiqueta:'Dividendos en el archivo (cobran solo los de fecha desde la compra hasta hoy)',
+        valor:suma(lista, 'dividendAmount')}];
     } else if (c === 'presupuesto'){
       sumas[c] = [{etiqueta:'Total distribuido', valor:suma(lista, 'amount')}];
     } else if (c === 'pagos'){
